@@ -50,7 +50,6 @@ float insideClipping(vec2 p, vec4 rect, vec4 r)
 
 void main()
 {
-    // Clipping
     if (insideClipping(vScreenPos, vClipRect, vClipRadii) == 0.0) {
         discard;
     }

@@ -12,6 +12,7 @@ void Stylesheet_Init(Stylesheet* ss)
     Array_Init(&ss->variables, sizeof(StylesheetVariable), 128);
     Array_Init(&ss->screenQueries, sizeof(StylesheetScreenQuery), 8);
     Array_Init(&ss->fonts, sizeof(Font), 8);
+    Array_Init(&ss->fontJobs, sizeof(Stylesheet_FontLoadJob), 8);
     LinearStringmap_Init(&ss->classIndexMap, sizeof(int), 256, 2048);
     LinearStringmap_Init(&ss->idIndexMap, sizeof(int), 256, 2048);
     LinearStringmap_Init(&ss->fontNameIndexMap, sizeof(int), 16, 256);
@@ -143,6 +144,7 @@ void Stylesheet_Free(Stylesheet* ss, VkDevice device, VkDescriptorPool fontPool)
         Font_Free(font, device, fontPool);
     }
     Array_Free(&ss->fonts);
+    Array_Free(&ss->fontJobs);
 }
 
 int Stylesheet_Create(

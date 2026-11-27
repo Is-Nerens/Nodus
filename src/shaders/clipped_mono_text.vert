@@ -21,6 +21,7 @@ layout(push_constant) uniform PushConstants {
     float uScreenHeight;
     float uOffsetX;
     float uOffsetY;
+    float dpiScale;
 } pc;
 
 vec4 unpackRGBA(uint c)
@@ -35,7 +36,10 @@ vec4 unpackRGBA(uint c)
 
 void main()
 {
-    vec2 worldPos = (iPos.xy + vec2(pc.uOffsetX, pc.uOffsetY)) + aQuad * iSize;
+    vec2 size = floor(iSize * pc.dpiScale);
+    vec2 pos = floor((iPos.xy + vec2(pc.uOffsetX, pc.uOffsetY)) * pc.dpiScale);
+
+    vec2 worldPos = pos.xy + aQuad * size;
     float ndc_x = (worldPos.x / pc.uScreenWidth) * 2.0 - 1.0;
     float ndc_y = (worldPos.y / pc.uScreenHeight) * 2.0 - 1.0;
 
@@ -46,18 +50,18 @@ void main()
         mix(iUV.x, iUV.z, aQuad.x),
         mix(iUV.y, iUV.w, aQuad.y)
     );
-    vColor        = unpackRGBA(iColor);
+
+    vColor = unpackRGBA(iColor);
 
     // Unpack clip data (little-endian)
     float cTop    = float( iClipTopBottom        & 0xFFFFu);
     float cBottom = float((iClipTopBottom >> 16) & 0xFFFFu);
-    // clipLeft at 40 (low), clipRight at 42 (high).
     float cLeft   = float( iClipLeftRight        & 0xFFFFu);
     float cRight  = float((iClipLeftRight >> 16) & 0xFFFFu);
-    vClipRect = vec4(cLeft, cTop, cRight, cBottom);
+    vClipRect = vec4(cLeft, cTop, cRight, cBottom) * pc.dpiScale;
     float rTL = float( iClipRadii        & 0xFFu);
     float rTR = float((iClipRadii >>  8) & 0xFFu);
     float rBL = float((iClipRadii >> 16) & 0xFFu);
     float rBR = float((iClipRadii >> 24) & 0xFFu);
-    vClipRadii = vec4(rTL, rTR, rBL, rBR);
+    vClipRadii = vec4(rTL, rTR, rBL, rBR) * pc.dpiScale;
 }

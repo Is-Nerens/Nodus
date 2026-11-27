@@ -3,36 +3,6 @@
 #include "nu_stylesheet_structs.h"
 #include "nu_stylesheet_tokens.h"
 
-typedef struct Stylesheet_FontLoadJob
-{
-    Stylesheet* stylesheet;
-    int fontIdx;
-    int fontSize;
-    int fontWeight;
-    String filepath;
-} Stylesheet_FontLoadJob;
-
-typedef struct Stylesheet_FontLoaderJobBatch
-{
-    Stylesheet_FontLoadJob* jobs;
-    int start;
-    int end;
-} Stylesheet_FontLoaderJobBatch;
-
-int Stylesheet_FontLoaderThread(void* data)
-{
-    Stylesheet_FontLoadJob* job = (Stylesheet_FontLoadJob*)data;
-
-    bool subpixelRendering = true;
-    #ifdef PLATFORM_MACOS
-        subpixelRendering = false;
-    #endif
-
-    Font* font = Array_Get(&job->stylesheet->fonts, job->fontIdx);
-    Font_Create(font, StringCstr(job->filepath), job->fontSize, job->fontWeight, subpixelRendering);
-    return 0;
-}
-
 void Stylesheet_OverwriteStyleItem(StyleItem* item, StyleItem* overwriter)
 {
     item->propertyFlags |= overwriter->propertyFlags;
@@ -40,8 +10,8 @@ void Stylesheet_OverwriteStyleItem(StyleItem* item, StyleItem* overwriter)
     // Overwrite layout flags
     if (overwriter->propertyFlags & PROPERTY_FLAG_LAYOUT_DIR)        item->layoutFlags = (item->layoutFlags & ~LAYOUT_VERTICAL)                 | (overwriter->layoutFlags & LAYOUT_VERTICAL);
     if (overwriter->propertyFlags & PROPERTY_FLAG_GROW)              item->layoutFlags = (item->layoutFlags & ~(GROW_HORIZONTAL|GROW_VERTICAL)) | (overwriter->layoutFlags & (GROW_HORIZONTAL|GROW_VERTICAL));
-    if (overwriter->propertyFlags & PROPERTY_FLAG_VERTICAL_SCROLL)   item->layoutFlags = (item->layoutFlags & ~OVERFLOW_VERTICAL_SCROLL)        | (overwriter->layoutFlags & OVERFLOW_VERTICAL_SCROLL);
-    if (overwriter->propertyFlags & PROPERTY_FLAG_HORIZONTAL_SCROLL) item->layoutFlags = (item->layoutFlags & ~OVERFLOW_HORIZONTAL_SCROLL)      | (overwriter->layoutFlags & OVERFLOW_HORIZONTAL_SCROLL);
+    if (overwriter->propertyFlags & PROPERTY_FLAG_VERTICAL_SCROLL)   item->layoutFlags = (item->layoutFlags & ~(OVERFLOW_VERTICAL_SCROLL|OVERFLOW_VERTICAL_SCROLL_OVERLAY|OVERFLOW_VERTICAL_HIDDEN)) | (overwriter->layoutFlags & (OVERFLOW_VERTICAL_SCROLL|OVERFLOW_VERTICAL_SCROLL_OVERLAY|OVERFLOW_VERTICAL_HIDDEN));
+    if (overwriter->propertyFlags & PROPERTY_FLAG_HORIZONTAL_SCROLL) item->layoutFlags = (item->layoutFlags & ~(OVERFLOW_HORIZONTAL_SCROLL|OVERFLOW_HORIZONTAL_SCROLL_OVERLAY|OVERFLOW_HORIZONTAL_HIDDEN)) | (overwriter->layoutFlags & (OVERFLOW_HORIZONTAL_SCROLL|OVERFLOW_HORIZONTAL_SCROLL_OVERLAY|OVERFLOW_HORIZONTAL_HIDDEN));
     if (overwriter->propertyFlags & PROPERTY_FLAG_POSITION_ABSOLUTE) item->layoutFlags = (item->layoutFlags & ~POSITION_ABSOLUTE)               | (overwriter->layoutFlags & POSITION_ABSOLUTE);
     if (overwriter->propertyFlags & PROPERTY_FLAG_HIDDEN)            item->layoutFlags = (item->layoutFlags & ~HIDDEN)                          | (overwriter->layoutFlags & HIDDEN);
     if (overwriter->propertyFlags & PROPERTY_FLAG_IGNORE_MOUSE)      item->layoutFlags = (item->layoutFlags & ~IGNORE_MOUSE)                    | (overwriter->layoutFlags & IGNORE_MOUSE);
@@ -80,6 +50,10 @@ void Stylesheet_OverwriteStyleItem(StyleItem* item, StyleItem* overwriter)
     item->textB       = item->textB       * !(overwriter->propertyFlags & PROPERTY_FLAG_TEXT_COLOUR)   + overwriter->textB       * !!(overwriter->propertyFlags & PROPERTY_FLAG_TEXT_COLOUR);
 
     // Overwrite border widths (branchless)
+    item->borderHairlineFlags = (item->borderHairlineFlags & ~(BORDER_TOP_HAIRLINE & -(uint32_t)!!(overwriter->propertyFlags & PROPERTY_FLAG_BORDER_TOP))) | (overwriter->borderHairlineFlags & (BORDER_TOP_HAIRLINE & -(uint32_t)!!(overwriter->propertyFlags & PROPERTY_FLAG_BORDER_TOP)));
+    item->borderHairlineFlags = (item->borderHairlineFlags & ~(BORDER_BOTTOM_HAIRLINE & -(uint32_t)!!(overwriter->propertyFlags & PROPERTY_FLAG_BORDER_BOTTOM))) | (overwriter->borderHairlineFlags & (BORDER_BOTTOM_HAIRLINE & -(uint32_t)!!(overwriter->propertyFlags & PROPERTY_FLAG_BORDER_BOTTOM)));
+    item->borderHairlineFlags = (item->borderHairlineFlags & ~(BORDER_LEFT_HAIRLINE & -(uint32_t)!!(overwriter->propertyFlags & PROPERTY_FLAG_BORDER_LEFT))) | (overwriter->borderHairlineFlags & (BORDER_LEFT_HAIRLINE & -(uint32_t)!!(overwriter->propertyFlags & PROPERTY_FLAG_BORDER_LEFT)));
+    item->borderHairlineFlags = (item->borderHairlineFlags & ~(BORDER_RIGHT_HAIRLINE & -(uint32_t)!!(overwriter->propertyFlags & PROPERTY_FLAG_BORDER_RIGHT))) | (overwriter->borderHairlineFlags & (BORDER_RIGHT_HAIRLINE & -(uint32_t)!!(overwriter->propertyFlags & PROPERTY_FLAG_BORDER_RIGHT)));
     item->borderTop    = item->borderTop    * !(overwriter->propertyFlags & PROPERTY_FLAG_BORDER_TOP)    + overwriter->borderTop    * !!(overwriter->propertyFlags & PROPERTY_FLAG_BORDER_TOP);
     item->borderBottom = item->borderBottom * !(overwriter->propertyFlags & PROPERTY_FLAG_BORDER_BOTTOM) + overwriter->borderBottom * !!(overwriter->propertyFlags & PROPERTY_FLAG_BORDER_BOTTOM);
     item->borderLeft   = item->borderLeft   * !(overwriter->propertyFlags & PROPERTY_FLAG_BORDER_LEFT)   + overwriter->borderLeft   * !!(overwriter->propertyFlags & PROPERTY_FLAG_BORDER_LEFT);
@@ -185,55 +159,77 @@ uint64 Stylesheet_ParseProperty(
 
         // Set overflow behaviour
         case STYLE_OVERFLOW_V_PROPERTY:
-            switch(text[0])
-            {
-                case 's':
-                    item->layoutFlags |= OVERFLOW_VERTICAL_SCROLL;
-                    propertyFlagsSet |= PROPERTY_FLAG_VERTICAL_SCROLL; break;
-                case 'h':
-                    propertyFlagsSet |= PROPERTY_FLAG_VERTICAL_SCROLL; break;
+            if (stringEquals(text, "scroll")) {
+                item->layoutFlags |= OVERFLOW_VERTICAL_SCROLL;
+                item->layoutFlags &= ~(OVERFLOW_VERTICAL_SCROLL_OVERLAY | OVERFLOW_VERTICAL_HIDDEN);
+                propertyFlagsSet |= PROPERTY_FLAG_VERTICAL_SCROLL;
+            }
+            else if (stringEquals(text, "scroll-overlay")) {
+                item->layoutFlags |= OVERFLOW_VERTICAL_SCROLL_OVERLAY;
+                item->layoutFlags &= ~(OVERFLOW_VERTICAL_SCROLL | OVERFLOW_VERTICAL_HIDDEN);
+                propertyFlagsSet |= PROPERTY_FLAG_VERTICAL_SCROLL;
+            }
+            else if (stringEquals(text, "hidden")) {
+                item->layoutFlags |= OVERFLOW_VERTICAL_HIDDEN;
+                item->layoutFlags &= ~(OVERFLOW_VERTICAL_SCROLL|OVERFLOW_VERTICAL_SCROLL_OVERLAY);
+                propertyFlagsSet |= PROPERTY_FLAG_VERTICAL_SCROLL;
+            }
+            else if (stringEquals(text, "visible")) {
+                item->layoutFlags &= ~(OVERFLOW_VERTICAL_SCROLL|OVERFLOW_VERTICAL_SCROLL_OVERLAY|OVERFLOW_VERTICAL_HIDDEN);
+                propertyFlagsSet |= PROPERTY_FLAG_VERTICAL_SCROLL;
             }
             break;
 
         case STYLE_OVERFLOW_H_PROPERTY:
-            switch(text[0])
-            {
-                case 's':
-                    item->layoutFlags |= OVERFLOW_HORIZONTAL_SCROLL;
-                    propertyFlagsSet |= PROPERTY_FLAG_HORIZONTAL_SCROLL; break;
-                case 'h':
-                    propertyFlagsSet |= PROPERTY_FLAG_HORIZONTAL_SCROLL; break;
+            if (stringEquals(text, "scroll")) {
+                item->layoutFlags |= OVERFLOW_HORIZONTAL_SCROLL;
+                item->layoutFlags &= ~(OVERFLOW_HORIZONTAL_SCROLL_OVERLAY | OVERFLOW_HORIZONTAL_HIDDEN);
+                propertyFlagsSet |= PROPERTY_FLAG_HORIZONTAL_SCROLL;
+            }
+            else if (stringEquals(text, "scroll-overlay")) {
+                item->layoutFlags |= OVERFLOW_HORIZONTAL_SCROLL_OVERLAY;
+                item->layoutFlags &= ~(OVERFLOW_HORIZONTAL_SCROLL | OVERFLOW_HORIZONTAL_HIDDEN);
+                propertyFlagsSet |= PROPERTY_FLAG_HORIZONTAL_SCROLL;
+            }
+            else if (stringEquals(text, "hidden")) {
+                item->layoutFlags |= OVERFLOW_HORIZONTAL_HIDDEN;
+                item->layoutFlags &= ~(OVERFLOW_HORIZONTAL_SCROLL | OVERFLOW_HORIZONTAL_SCROLL_OVERLAY);
+                propertyFlagsSet |= PROPERTY_FLAG_HORIZONTAL_SCROLL;
+            }
+            else if (stringEquals(text, "visible")) {
+                item->layoutFlags &= ~(OVERFLOW_HORIZONTAL_SCROLL | OVERFLOW_HORIZONTAL_SCROLL_OVERLAY | OVERFLOW_HORIZONTAL_HIDDEN);
+                propertyFlagsSet |= PROPERTY_FLAG_HORIZONTAL_SCROLL;
             }
             break;
 
         // Relative/Absolute positioning
         case STYLE_POSITION_PROPERTY:
-            if (strcmp(text, "absolute") == 0) {
+            if (stringEquals(text, "absolute")) {
                 item->layoutFlags |= POSITION_ABSOLUTE;
                 propertyFlagsSet |= PROPERTY_FLAG_POSITION_ABSOLUTE;
-            } else if (strcmp(text, "relative") == 0) {
+            } else if (stringEquals(text, "relative")) {
                 propertyFlagsSet |= PROPERTY_FLAG_POSITION_ABSOLUTE;
             }
             break;
 
         // Hide/show
         case STYLE_HIDE_PROPERTY:
-            if (strcmp(text, "true") == 0) {
+            if (stringEquals(text, "true")) {
                 item->layoutFlags |= HIDDEN;
                 propertyFlagsSet |= PROPERTY_FLAG_HIDDEN;
             }
-            else if (strcmp(text, "false") == 0) {
+            else if (stringEquals(text, "false")) {
                 propertyFlagsSet |= PROPERTY_FLAG_HIDDEN;
             }
             break;
 
         // Ignore mouse
         case STYLE_IGNORE_MOUSE_PROPERTY:
-            if (strcmp(text, "true") == 0) {
+            if (stringEquals(text, "true")) {
                 item->layoutFlags |= IGNORE_MOUSE;
                 propertyFlagsSet |= PROPERTY_FLAG_IGNORE_MOUSE;
             }
-            else if (strcmp(text, "false") == 0) {
+            else if (stringEquals(text, "false")) {
                 propertyFlagsSet |= PROPERTY_FLAG_IGNORE_MOUSE;
             }
             break;
@@ -250,11 +246,11 @@ uint64 Stylesheet_ParseProperty(
                 propertyFlagsSet |= PROPERTY_FLAG_PREFERRED_WIDTH;
                 item->propertyFlags |= PROPERTY_FLAG_IMAGE_WIDTH_DIM;
             }
-            else if (strcmp(text, "image") == 0) {
+            else if (stringEquals(text, "image")) {
                 item->imageWidthDimType = IMAGE_DIM_INTRINSIC;
                 propertyFlagsSet |= PROPERTY_FLAG_IMAGE_WIDTH_DIM;
             }
-            else if (strcmp(text, "aspect") == 0) {
+            else if (stringEquals(text, "aspect")) {
                 item->imageWidthDimType = IMAGE_DIM_ASPECT;
                 propertyFlagsSet |= PROPERTY_FLAG_IMAGE_WIDTH_DIM;
             }
@@ -277,11 +273,11 @@ uint64 Stylesheet_ParseProperty(
                 propertyFlagsSet |= PROPERTY_FLAG_PREFERRED_HEIGHT;
                 propertyFlagsSet |= PROPERTY_FLAG_IMAGE_HEIGHT_DIM;
             }
-            else if (strcmp(text, "image") == 0) {
+            else if (stringEquals(text, "image")) {
                 item->imageHeightDimType = IMAGE_DIM_INTRINSIC;
                 propertyFlagsSet |= PROPERTY_FLAG_IMAGE_HEIGHT_DIM;
             }
-            else if (strcmp(text, "aspect") == 0) {
+            else if (stringEquals(text, "aspect")) {
                 item->imageHeightDimType = IMAGE_DIM_ASPECT;
                 propertyFlagsSet |= PROPERTY_FLAG_IMAGE_HEIGHT_DIM;
             }
@@ -299,15 +295,15 @@ uint64 Stylesheet_ParseProperty(
 
         // Set horizontal alignment
         case STYLE_ALIGN_H_PROPERTY:
-            if (strcmp(text, "left") == 0) {
+            if (stringEquals(text, "left")) {
                 item->horizontalAlignment = 0;
                 propertyFlagsSet |= PROPERTY_FLAG_ALIGN_H;
             }
-            else if (strcmp(text, "center") == 0) {
+            else if (stringEquals(text, "center")) {
                 item->horizontalAlignment = 1;
                 propertyFlagsSet |= PROPERTY_FLAG_ALIGN_H;
             }
-            else if (strcmp(text, "right") == 0) {
+            else if (stringEquals(text, "right")) {
                 item->horizontalAlignment = 2;
                 propertyFlagsSet |= PROPERTY_FLAG_ALIGN_H;
             }
@@ -315,15 +311,15 @@ uint64 Stylesheet_ParseProperty(
 
         // Set vertical alignment
         case STYLE_ALIGN_V_PROPERTY:
-            if (strcmp(text, "top") == 0) {
+            if (stringEquals(text, "top")) {
                 item->verticalAlignment = 0;
                 propertyFlagsSet |= PROPERTY_FLAG_ALIGN_V;
             }
-            else if (strcmp(text, "center") == 0) {
+            else if (stringEquals(text, "center")) {
                 item->verticalAlignment = 1;
                 propertyFlagsSet |= PROPERTY_FLAG_ALIGN_V;
             }
-            else if (strcmp(text, "bottom") == 0) {
+            else if (stringEquals(text, "bottom")) {
                 item->verticalAlignment = 2;
                 propertyFlagsSet |= PROPERTY_FLAG_ALIGN_V;
             }
@@ -331,15 +327,15 @@ uint64 Stylesheet_ParseProperty(
 
         // Set horizontal text alignment
         case STYLE_TEXT_ALIGN_H_PROPERTY:
-            if (strcmp(text, "left") == 0) {
+            if (stringEquals(text, "left")) {
                 item->horizontalTextAlignment = 0;
                 propertyFlagsSet |= PROPERTY_FLAG_TEXT_ALIGN_H;
             }
-            else if (strcmp(text, "center") == 0) {
+            else if (stringEquals(text, "center")) {
                 item->horizontalTextAlignment = 1;
                 propertyFlagsSet |= PROPERTY_FLAG_TEXT_ALIGN_H;
             }
-            else if (strcmp(text, "right") == 0) {
+            else if (stringEquals(text, "right")) {
                 item->horizontalTextAlignment = 2;
                 propertyFlagsSet |= PROPERTY_FLAG_TEXT_ALIGN_H;
             }
@@ -347,15 +343,15 @@ uint64 Stylesheet_ParseProperty(
 
         // Set vertical text alignment
         case STYLE_TEXT_ALIGN_V_PROPERTY:
-            if (strcmp(text, "top") == 0) {
+            if (stringEquals(text, "top")) {
                 item->verticalTextAlignment = 0;
                 propertyFlagsSet |= PROPERTY_FLAG_TEXT_ALIGN_V;
             }
-            else if (strcmp(text, "center") == 0) {
+            else if (stringEquals(text, "center")) {
                 item->verticalTextAlignment = 1;
                 propertyFlagsSet |= PROPERTY_FLAG_TEXT_ALIGN_V;
             }
-            else if (strcmp(text, "bottom") == 0) {
+            else if (stringEquals(text, "bottom")) {
                 item->verticalTextAlignment = 2;
                 propertyFlagsSet |= PROPERTY_FLAG_TEXT_ALIGN_V;
             }
@@ -388,7 +384,7 @@ uint64 Stylesheet_ParseProperty(
                 propertyFlagsSet |= PROPERTY_FLAG_BACKGROUND;
                 propertyFlagsSet &= ~PROPERTY_FLAG_HIDE_BACKGROUND;
                 item->layoutFlags &= ~HIDE_BACKGROUND;
-            } else if (strcmp(text, "none") == 0) {
+            } else if (stringEquals(text, "none")) {
                 propertyFlagsSet |= PROPERTY_FLAG_HIDE_BACKGROUND;
                 item->layoutFlags |= HIDE_BACKGROUND;
             }
@@ -427,28 +423,66 @@ uint64 Stylesheet_ParseProperty(
                 item->borderBottom = border_width;
                 item->borderLeft = border_width;
                 item->borderRight = border_width;
-                propertyFlagsSet |= PROPERTY_FLAG_BORDER_TOP;
-                propertyFlagsSet |= PROPERTY_FLAG_BORDER_BOTTOM;
-                propertyFlagsSet |= PROPERTY_FLAG_BORDER_LEFT;
-                propertyFlagsSet |= PROPERTY_FLAG_BORDER_RIGHT;
+                item->borderHairlineFlags = 0;
+                propertyFlagsSet |= (PROPERTY_FLAG_BORDER_TOP | PROPERTY_FLAG_BORDER_BOTTOM | PROPERTY_FLAG_BORDER_LEFT | PROPERTY_FLAG_BORDER_RIGHT);
+            }
+            else if (stringEquals(text, "hairline")) {
+                item->borderTop = 1;
+                item->borderBottom = 1;
+                item->borderLeft = 1;
+                item->borderRight = 1;
+                item->borderHairlineFlags |= (BORDER_TOP_HAIRLINE | BORDER_BOTTOM_HAIRLINE | BORDER_LEFT_HAIRLINE | BORDER_RIGHT_HAIRLINE);
+                propertyFlagsSet |= (PROPERTY_FLAG_BORDER_TOP | PROPERTY_FLAG_BORDER_BOTTOM | PROPERTY_FLAG_BORDER_LEFT | PROPERTY_FLAG_BORDER_RIGHT);
             }
             break;
         }
 
         case STYLE_BORDER_TOP_WIDTH_PROPERTY:
-            propertyFlagsSet |= PROPERTY_FLAG_BORDER_TOP * CStringToUint8(&item->borderTop, text);
+            if (CStringToUint8(&item->borderTop, text)) {
+                propertyFlagsSet |= PROPERTY_FLAG_BORDER_TOP;
+                item->borderHairlineFlags &= ~(BORDER_TOP_HAIRLINE);
+            }
+            else if (stringEquals(text, "hairline")) {
+                propertyFlagsSet |= PROPERTY_FLAG_BORDER_TOP;
+                item->borderTop = 1;
+                item->borderHairlineFlags |= BORDER_TOP_HAIRLINE;
+            }
             break;
 
         case STYLE_BORDER_BOTTOM_WIDTH_PROPERTY:
-            propertyFlagsSet |= PROPERTY_FLAG_BORDER_BOTTOM * CStringToUint8(&item->borderBottom, text);
+            if (CStringToUint8(&item->borderBottom, text)) {
+                propertyFlagsSet |= PROPERTY_FLAG_BORDER_BOTTOM;
+                item->borderHairlineFlags &= ~(BORDER_BOTTOM_HAIRLINE);
+            }
+            else if (stringEquals(text, "hairline")) {
+                propertyFlagsSet |= PROPERTY_FLAG_BORDER_BOTTOM;
+                item->borderBottom = 1;
+                item->borderHairlineFlags |= BORDER_BOTTOM_HAIRLINE;
+            }
             break;
 
         case STYLE_BORDER_LEFT_WIDTH_PROPERTY:
-            propertyFlagsSet |= PROPERTY_FLAG_BORDER_LEFT * CStringToUint8(&item->borderLeft, text);
+            if (CStringToUint8(&item->borderLeft, text)) {
+                propertyFlagsSet |= PROPERTY_FLAG_BORDER_LEFT;
+                item->borderHairlineFlags &= ~(BORDER_LEFT_HAIRLINE);
+            }
+            else if (stringEquals(text, "hairline")) {
+                propertyFlagsSet |= PROPERTY_FLAG_BORDER_LEFT;
+                item->borderLeft = 1;
+                item->borderHairlineFlags |= BORDER_LEFT_HAIRLINE;
+            }
             break;
 
         case STYLE_BORDER_RIGHT_WIDTH_PROPERTY:
-            propertyFlagsSet |= PROPERTY_FLAG_BORDER_RIGHT * CStringToUint8(&item->borderRight, text);
+            if (CStringToUint8(&item->borderRight, text)) {
+                propertyFlagsSet |= PROPERTY_FLAG_BORDER_RIGHT;
+                item->borderHairlineFlags &= ~(BORDER_RIGHT_HAIRLINE);
+            }
+            else if (stringEquals(text, "hairline")) {
+                propertyFlagsSet |= PROPERTY_FLAG_BORDER_RIGHT;
+                item->borderRight = 1;
+                item->borderHairlineFlags |= BORDER_RIGHT_HAIRLINE;
+            }
             break;
 
         // Set border radii
@@ -557,11 +591,11 @@ uint64 Stylesheet_ParseProperty(
         }
 
         case STYLE_IMAGE_FILTER_PROPERTY: {
-            if (strcmp(text, "linear") == 0) {
+            if (stringEquals(text, "linear")) {
                 item->imageFilter = IMAGE_FILTER_LINEAR;
                 propertyFlagsSet |= PROPERTY_FLAG_IMAGE_FILTER;
             }
-            else if (strcmp(text, "nearest") == 0) {
+            else if (stringEquals(text, "nearest")) {
                 item->imageFilter = IMAGE_FILTER_NEAREST;
                 propertyFlagsSet |= PROPERTY_FLAG_IMAGE_FILTER;
             }
@@ -579,7 +613,7 @@ uint64 Stylesheet_ParseProperty(
 
         case STYLE_INPUT_TYPE_PROPERTY:
             propertyFlagsSet |= PROPERTY_FLAG_INPUT_TYPE;
-            if (strcmp(text, "number") == 0) item->inputType = 1;
+            if (stringEquals(text, "number")) item->inputType = 1;
             else item->inputType = 0;
             break;
 
@@ -1589,53 +1623,19 @@ int Stylesheet_ParseFonts(Stylesheet* ss, ThreadPool* threadpool, char* src, Tok
 
                 // Create a new font
                 void* found_font = LinearStringmap_Get(&ss->fontNameIndexMap, fontName);
-                if (found_font == NULL && fontJobCount < 64)
+                if (!found_font)
                 {
-                    // Create uninitialised font
                     Font* createFont = Array_PushEmpty(&ss->fonts);
-                    uint8 createFontIdx = ss->fonts.size - 1;
+                    uint8 createFontIdx = Array_Length(&ss->fonts) - 1;
+                    Font_Init(createFont, fontSrc, fontSize, fontWeight);
                     LinearStringmap_Set(&ss->fontNameIndexMap, fontName, &createFontIdx);
-
-                    // Create a font job
-                    fontJobs[fontJobCount].stylesheet = ss;
-                    fontJobs[fontJobCount].filepath = StringCreate(fontSrc);
-                    fontJobs[fontJobCount].fontSize = fontSize;
-                    fontJobs[fontJobCount].fontWeight = fontWeight;
-                    fontJobs[fontJobCount].fontIdx = createFontIdx;
-                    fontJobCount++;
                 }
-                else if (fontJobCount == 64) {
-                    ErrorSystem_AddError(&GUI.errorSystem, "<CSS Error> Exceeded max font count of 64! ','");
-                }
-            }
-            else {
-                // Free filepath strings
-                for (int i=0; i<fontJobCount; i++) {
-                    StringFree(fontJobs[i].filepath);
-                }
-                return 0;
             }
 
             inFontSelector = 0; // Exit @font selector
         }
         i += 1;
     }
-
-    timer_start();
-
-    // Load fonts in parallel
-    for (int i=0; i<fontJobCount; i++) {
-        if (!ThreadPool_Submit(threadpool, Stylesheet_FontLoaderThread, &fontJobs[i])) return 0;
-    }
-    ThreadPool_Wait(threadpool);
-
-    timer_stop();
-
-    // Free filepath strings
-    for (int i=0; i<fontJobCount; i++) {
-        StringFree(fontJobs[i].filepath);
-    }
-
     return 1;
 }
 
@@ -1681,22 +1681,6 @@ StyleItem* Stylesheet_FindOrCreateItemVariant(Stylesheet* ss, StyleItem* baseIte
     else prev->nextVariationIndex = ss->items.size - 1;
 
     return newVariant;
-}
-
-int Stylesheet_LoadDefaultFont(Stylesheet* ss)
-{
-    bool subpixelRendering = true;
-    #ifdef PLATFORM_MACOS
-        subpixelRendering = false;
-    #endif
-
-    Font* font = Array_PushEmpty(&ss->fonts); // FontID will be 0
-    if (Font_CreateDefault(font, 14, 400, subpixelRendering)) {
-        return 1;
-    }
-
-    // Failed to create default font
-    return 0;
 }
 
 int Stylesheet_Parse(
@@ -2113,9 +2097,6 @@ int Stylesheet_Parse(
         }
         i += iAdvance;
     }
-
-    // No fonts loaded -> default load embedded font
-    if (ss->fonts.size == 0) Stylesheet_LoadDefaultFont(ss);
 
     // Success
     return 1;

@@ -1,20 +1,30 @@
 #pragma once
 
 // Layout flags
-#define LAYOUT_VERTICAL                 (1ULL << 0)
-#define GROW_HORIZONTAL                 (1ULL << 1)
-#define GROW_VERTICAL                   (1ULL << 2)
-#define OVERFLOW_VERTICAL_SCROLL        (1ULL << 3)
-#define OVERFLOW_HORIZONTAL_SCROLL      (1ULL << 4)
-#define HIDE_BACKGROUND                 (1ULL << 5)
-#define POSITION_ABSOLUTE               (1ULL << 6)
-#define HIDDEN                          (1ULL << 7)
-#define IGNORE_MOUSE                    (1ULL << 8)
+#define LAYOUT_VERTICAL                    (1ULL << 0)
+#define GROW_HORIZONTAL                    (1ULL << 1)
+#define GROW_VERTICAL                      (1ULL << 2)
+#define OVERFLOW_VERTICAL_SCROLL           (1ULL << 3)
+#define OVERFLOW_VERTICAL_SCROLL_OVERLAY   (1ULL << 4)
+#define OVERFLOW_VERTICAL_HIDDEN           (1ULL << 5)
+#define OVERFLOW_HORIZONTAL_SCROLL         (1ULL << 6)
+#define OVERFLOW_HORIZONTAL_SCROLL_OVERLAY (1ULL << 7)
+#define OVERFLOW_HORIZONTAL_HIDDEN         (1ULL << 8)
+#define HIDE_BACKGROUND                    (1ULL << 9)
+#define POSITION_ABSOLUTE                  (1ULL << 10)
+#define HIDDEN                             (1ULL << 11)
+#define IGNORE_MOUSE                       (1ULL << 12)
+
+// Border hairline flags
+#define BORDER_TOP_HAIRLINE    (1 << 0)
+#define BORDER_BOTTOM_HAIRLINE (1 << 1)
+#define BORDER_LEFT_HAIRLINE   (1 << 2)
+#define BORDER_RIGHT_HAIRLINE  (1 << 3)
 
 // State flags
-#define STATE_FLAG_HIDDEN               (1 << 0)
-#define STATE_FLAG_POS_ABSOLUTE         (1 << 1)
-#define STATE_FLAG_DELETED              (1 << 2)
+#define STATE_FLAG_HIDDEN       (1 << 0)
+#define STATE_FLAG_POS_ABSOLUTE (1 << 1)
+#define STATE_FLAG_DELETED      (1 << 2)
 
 // Property flags
 #define PROPERTY_FLAG_LAYOUT_DIR        (1ULL << 0)
@@ -113,6 +123,7 @@ typedef struct NodePublicBase {
     uint8 gap;
     uint8 padTop, padBottom, padLeft, padRight;
     uint8 borderTop, borderBottom, borderLeft, borderRight;
+    uint8 borderHairlineFlags;
     uint8 borderRadiusTl, borderRadiusTr;
     uint8 borderRadiusBl, borderRadiusBr;
     uint8 backgroundR, backgroundG, backgroundB;
@@ -174,10 +185,10 @@ typedef struct Node
     struct Node* lastChild;        // Last child in linked-list style child array
     NodePublicBase base;           // Publicly readible to library user
     NodeSpecialUnion special;      // Node type-specific data
+    uint64 overrideStyleFlags;     // Bitflags determine which style properties ignore the stylesheet
     int classStyleIndex;
     int idStyleIndex;
     int clipIndex;
-    uint64 overrideStyleFlags;     // Bitflags determine which style properties ignore the stylesheet
     int32 widgetID;
     uint32 subtreeSize;
     uint32 eventFlags;             // Bit flags indicating bound events
@@ -238,10 +249,59 @@ inline bool NodeStateDeleted(Node* node)
     return (node->stateFlags & STATE_FLAG_DELETED) != 0;
 }
 
+
+define BORDER_TOP_HAIRLINE    (1u << 0)
+#define BORDER_BOTTOM_HAIRLINE (1u << 1)
+#define BORDER_LEFT_HAIRLINE   (1u << 2)
+#define BORDER_RIGHT_HAIRLINE  (1u << 3)
+
+static inline float32 NODE_BORDER_TOP_LOGICAL(const Node* node, float32 invDpiMinusOne)
+{
+    float32 h = (float32)!!(node->base.borderHairlineFlags & BORDER_TOP_HAIRLINE);
+    return (float32)node->base.borderTop * (1.0f + h * invDpiMinusOne);
+}
+
+static inline float32 NODE_BORDER_BOTTOM_LOGICAL(const Node* node, float32 invDpiMinusOne)
+{
+    float32 h = (float32)!!(node->base.borderHairlineFlags & BORDER_BOTTOM_HAIRLINE);
+    return (float32)node->base.borderBottom * (1.0f + h * invDpiMinusOne);
+}
+
+static inline float32 NODE_BORDER_LEFT_LOGICAL(const Node* node, float32 invDpiMinusOne)
+{
+    float32 h = (float32)!!(node->base.borderHairlineFlags & BORDER_LEFT_HAIRLINE);
+    return (float32)node->base.borderLeft * (1.0f + h * invDpiMinusOne);
+}
+
+static inline float32 NODE_BORDER_RIGHT_LOGICAL(const Node* node, float32 invDpiMinusOne)
+{
+    float32 h = (float32)!!(node->base.borderHairlineFlags & BORDER_RIGHT_HAIRLINE);
+    return (float32)node->base.borderRight * (1.0f + h * invDpiMinusOne);
+}
+
+static inline float32 NODE_BORDER_LEFT_RIGHT_LOGICAL(const Node* node, float32 invDpiMinusOne)
+{
+    uint32_t f = node->base.borderHairlineFlags;
+    float32 l  = (float32)node->base.borderLeft;
+    float32 r  = (float32)node->base.borderRight;
+    float32 hl = (float32)!!(f & BORDER_LEFT_HAIRLINE);
+    float32 hr = (float32)!!(f & BORDER_RIGHT_HAIRLINE);
+    return l + r + (l * hl + r * hr) * invDpiMinusOne;
+}
+
+static inline float32 NODE_BORDER_TOP_BOTTOM_LOGICAL(const Node* node, float32 invDpiMinusOne)
+{
+    uint32_t f = node->base.borderHairlineFlags;
+    float32 t  = (float32)node->base.borderTop;
+    float32 b  = (float32)node->base.borderBottom;
+    float32 ht = (float32)!!(f & BORDER_TOP_HAIRLINE);
+    float32 hb = (float32)!!(f & BORDER_BOTTOM_HAIRLINE);
+    return t + b + (t * ht + b * hb) * invDpiMinusOne;
+}
+
 static inline float32 NODE_BORDER_PAD_WIDTH(const Node* node)
 {
-    return node->base.borderLeft + node->base.borderRight
-         + node->base.padLeft + node->base.padRight;
+    return node->base.borderLeft + node->base.borderRight + node->base.padLeft + node->base.padRight;
 }
 
 static inline float32 NODE_BORDER_PAD_HEIGHT(const Node* node)

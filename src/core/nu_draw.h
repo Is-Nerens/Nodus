@@ -1,7 +1,8 @@
 #pragma once
 
 #include "vulkan/vulkan_core.h"
-#define ABSOLUTE_Z_LAYER 4096
+#define ABSOLUTE_Z_LAYER 8192
+#define SCROLL_OVERLAY_Z_LAYER 4096
 
 static NodeOverlap NodeVerticalOverlapState(Node* node, float y, float h)
 {
@@ -38,19 +39,19 @@ inline int NodeOutsideBounds(Node* node, float left, float right, float top, flo
            (node->base.x > right);
 }
 
-void NU_AddNodeTextToRenderDataArray(Node* node, ClipBounds* clip, float z, Array* textRenderData)
+void NU_AddNodeTextToRenderDataArray(Node* node, ClipBounds* clip, float z, float dpiScale, Array* textRenderData)
 {
     // Compute node inner dimensions
-    float inner_width  = NODE_INNER_WIDTH(node);
-    float inner_height = NODE_INNER_HEIGHT(node);
-    float remaining_w = inner_width  - node->base.contentWidth;
-    float remaining_h = inner_height - node->base.contentHeight;
+    float innerW = NODE_INNER_WIDTH(node);
+    float innerH = NODE_INNER_HEIGHT(node);
+    float remainingW  = innerW - node->base.contentWidth;
+    float remainingH  = innerH - node->base.contentHeight;
 
     // Compute text position
-    float x_align_offset = remaining_w * 0.5f * (float)node->horizontalTextAlignment;
-    float y_align_offset = remaining_h * 0.5f * (float)node->verticalTextAlignment;
-    float textPosX = floorf(node->base.x + node->base.borderLeft + node->base.padLeft + x_align_offset);
-    float textPosY = floorf(node->base.y + node->base.borderTop  + node->base.padTop + y_align_offset);
+    float xAlignOffset = remainingW * 0.5f * (float)node->horizontalTextAlignment;
+    float yAlignOffset = remainingH * 0.5f * (float)node->verticalTextAlignment;
+    float textPosX = node->base.x + node->base.borderLeft + node->base.padLeft + xAlignOffset;
+    float textPosY = node->base.y + node->base.borderTop  + node->base.padTop + yAlignOffset;
 
     // Add glyph render data
     Font* node_font = Stylesheet_Get_Font(&GUI.stylesheet, node->fontIdx);
@@ -69,11 +70,11 @@ void NU_AddNodeTextToRenderDataArray(Node* node, ClipBounds* clip, float z, Arra
         textPosY,
         z,
         color,
-        inner_width
+        floorf(innerW * dpiScale)
     );
 }
 
-void AddTextInputRenderData(Node* node, ClipBounds* clip, Array* textRenderData, Array* borderRectRenderData)
+void AddTextInputRenderData(Node* node, ClipBounds* clip, float dpiScale, Array* textRenderData, Array* borderRectRenderData)
 {
     // Get font and textinput datastructure
     Font* font = Stylesheet_Get_Font(&GUI.stylesheet, node->fontIdx);
@@ -86,8 +87,8 @@ void AddTextInputRenderData(Node* node, ClipBounds* clip, Array* textRenderData,
     }
 
     // Add text render data
-    float textPosX = floorf(node->base.x + node->base.borderLeft + node->base.padLeft + textInput->textOffset);
-    float textPosY = floorf(node->base.y + node->base.borderTop  + node->base.padTop);
+    float textPosX = node->base.x + node->base.borderLeft + node->base.padLeft + textInput->textOffset;
+    float textPosY = node->base.y + node->base.borderTop  + node->base.padTop;
     NuColor textColor = {
         node->textR,
         node->textG,
@@ -136,6 +137,7 @@ void AddTextInputRenderData(Node* node, ClipBounds* clip, Array* textRenderData,
         renderData->borderBottom = 0;
         renderData->borderLeft = 0;
         renderData->borderRight = 0;
+        renderData->borderHairlineFlags = 0;
         renderData->clipTop = clip->top;
         renderData->clipBottom = clip->bottom;
         renderData->clipLeft = clip->left;
@@ -161,7 +163,7 @@ void AddTextInputRenderData(Node* node, ClipBounds* clip, Array* textRenderData,
         renderData->x = x;
         renderData->y = y;
         renderData->z = ComputeZ(node->layer + ABSOLUTE_Z_LAYER * NodeStatePosAbsolute(node), 3);
-        renderData->w = 3;
+        renderData->w = 2;
         renderData->h = innerHeight;
         renderData->backgroundRGBA = packedColor;
         renderData->borderRGBA = packedColor;
@@ -173,6 +175,7 @@ void AddTextInputRenderData(Node* node, ClipBounds* clip, Array* textRenderData,
         renderData->borderBottom = 0;
         renderData->borderLeft = 0;
         renderData->borderRight = 0;
+        renderData->borderHairlineFlags = 0;
         renderData->clipTop = clip->top;
         renderData->clipBottom = clip->bottom;
         renderData->clipLeft = clip->left;
@@ -185,7 +188,7 @@ void AddTextInputRenderData(Node* node, ClipBounds* clip, Array* textRenderData,
 }
 
 void Add_NodeRectRenderData(
-    Node* node, float z,
+    Node* node, float z, float dpiScale,
     ClipBounds* clip,
     Array* borderRects
 )
@@ -196,11 +199,11 @@ void Add_NodeRectRenderData(
     if (node->layoutFlags & HIDE_BACKGROUND) alpha = 0;
 
     BorderRectRenderData* renderData = Array_PushEmpty(borderRects);
-    renderData->x = floorf(n->x);
-    renderData->y = floorf(n->y);
+    renderData->x = n->x;
+    renderData->y = n->y;
     renderData->z = z;
-    renderData->w = floorf(n->x + n->width)  - renderData->x;
-    renderData->h = floorf(n->y + n->height) - renderData->y;
+    renderData->w = n->width;
+    renderData->h = n->height;
 
     // Constrain border radii against floored dimensions
     float borderRadiusTl = n->borderRadiusTl;
@@ -238,6 +241,7 @@ void Add_NodeRectRenderData(
     renderData->borderBottom = n->borderBottom;
     renderData->borderLeft = n->borderLeft;
     renderData->borderRight = n->borderRight;
+    renderData->borderHairlineFlags = n->borderHairlineFlags;
 
     if (clip) {
         renderData->clipTop = clip->top;
@@ -261,8 +265,8 @@ void Add_NodeRectRenderData(
     }
 }
 
-void Add_ScrollbarRenderData(
-    Node* node, float z,
+void Add_InlineScrollbarRenderData(
+    Node* node, float z, float dpiScale,
     Stylesheet_Scrollbar_Style* scrollbarStyle,
     Array* borderRects
 )
@@ -279,7 +283,7 @@ void Add_ScrollbarRenderData(
         thumbWidth = scrollbarStyle->thumbBorderLeft + scrollbarStyle->thumbBorderRight;
     }
 
-    // Ensure absolute minimum thumb width of 2px
+    // Ensure absolute minimum thumb width of 2
     if (thumbWidth < 2) thumbWidth = 2;
 
     // Compute thumb-constrained track width
@@ -347,11 +351,11 @@ void Add_ScrollbarRenderData(
 
     // Track
     BorderRectRenderData* trackRData = Array_PushEmpty(borderRects);
-    trackRData->x = floorf(trackX);
-    trackRData->y = floorf(trackY);
+    trackRData->x = trackX;
+    trackRData->y = trackY;
     trackRData->z = z;
-    trackRData->w = floorf(trackX + trackWidth) - trackRData->x;
-    trackRData->h = floorf(trackY + trackHeight) - trackRData->y;
+    trackRData->w = trackWidth;
+    trackRData->h = trackHeight;
     trackRData->radiusTl = trackRadiusTl;
     trackRData->radiusTr = trackRadiusTr;
     trackRData->radiusBl = trackRadiusBl;
@@ -374,6 +378,7 @@ void Add_ScrollbarRenderData(
     trackRData->borderBottom = scrollbarStyle->trackBorderBottom;
     trackRData->borderLeft = scrollbarStyle->trackBorderLeft;
     trackRData->borderRight = scrollbarStyle->trackBorderRight;
+    trackRData->borderHairlineFlags = 0;
     trackRData->clipTop = 0;
     trackRData->clipBottom = 16000;
     trackRData->clipLeft = 0;
@@ -381,11 +386,11 @@ void Add_ScrollbarRenderData(
 
     // Thumb
     BorderRectRenderData* thumbRData = Array_PushEmpty(borderRects);
-    thumbRData->x = floorf(thumbX);
-    thumbRData->y = floorf(thumbY);
+    thumbRData->x = thumbX;
+    thumbRData->y = thumbY;
     thumbRData->z = z;
-    thumbRData->w = floorf(thumbX + thumbWidth) - thumbRData->x;
-    thumbRData->h = floorf(thumbY + thumbHeight) - thumbRData->y;
+    thumbRData->w = thumbWidth;
+    thumbRData->h = thumbHeight;
     thumbRData->radiusTl = thumbRadiusTl;
     thumbRData->radiusTr = thumbRadiusTr;
     thumbRData->radiusBl = thumbRadiusBl;
@@ -408,12 +413,113 @@ void Add_ScrollbarRenderData(
     thumbRData->borderBottom = scrollbarStyle->thumbBorderBottom;
     thumbRData->borderLeft = scrollbarStyle->thumbBorderLeft;
     thumbRData->borderRight = scrollbarStyle->thumbBorderRight;
+    thumbRData->borderHairlineFlags = 0;
     thumbRData->clipTop = 0;
     thumbRData->clipBottom = 16000;
     thumbRData->clipLeft = 0;
     thumbRData->clipRight = 16000;
 }
 
+void Add_OverlayScrollbarRenderData(
+    Node* node, float z, float dpiScale,
+    Stylesheet_Scrollbar_Style* scrollbarStyle,
+    Array* borderRects
+)
+{
+    NodePublicBase* n = &node->base;
+
+    // --------------------------------------
+    // --- Compute constrained dimensions ---
+    // --------------------------------------
+    float thumbWidth = (float)scrollbarStyle->width - (float)scrollbarStyle->trackPadLeft - (float)scrollbarStyle->trackPadRight;
+
+    // Constrain thumb width by thumb border
+    if (thumbWidth < scrollbarStyle->thumbBorderLeft + scrollbarStyle->thumbBorderRight) {
+        thumbWidth = scrollbarStyle->thumbBorderLeft + scrollbarStyle->thumbBorderRight;
+    }
+
+    // Ensure absolute minimum thumb width of 2
+    if (thumbWidth < 2) thumbWidth = 2;
+
+    // Compute thumb-constrained track width
+    float trackWidth = thumbWidth + (float)scrollbarStyle->trackPadLeft + (float)scrollbarStyle->trackPadRight;
+
+    // Compute track height
+    float trackHeight = n->height - n->borderTop - n->borderBottom;
+    float usableTrackHeight = trackHeight - scrollbarStyle->trackPadTop - scrollbarStyle->trackPadBottom;
+
+    // Compute track pos
+    float trackX = n->x + n->width - n->borderRight - trackWidth;
+    float trackY = n->y + n->borderTop;
+
+    // Compute scroll transform values
+    float scrollContentHeight = n->contentHeight;
+    float scrollViewHeight = usableTrackHeight - n->padTop - n->padBottom;
+    float scrollScaleFactor = scrollViewHeight / scrollContentHeight;
+
+    // Compute thumb pos and constrained height
+    float thumbHeight = fmaxf(scrollViewHeight / n->contentHeight * usableTrackHeight, scrollbarStyle->thumbMinSize);
+    float scrollTravel = usableTrackHeight - thumbHeight;
+    float thumbY = trackY + scrollbarStyle->trackPadTop + n->scrollV * scrollTravel;
+    float thumbX = trackX + scrollbarStyle->trackPadLeft;
+
+    // Constrain thumb border radii based on thumb width and height
+    float thumbBorderTop = scrollbarStyle->thumbBorderTop;
+    float thumbBorderBottom = scrollbarStyle->thumbBorderBottom;
+    float thumbBorderLeft = scrollbarStyle->thumbBorderLeft;
+    float thumbBorderRight = scrollbarStyle->thumbBorderRight;
+    float thumbRadiusTl = scrollbarStyle->thumbBorderRadiusTl;
+    float thumbRadiusTr = scrollbarStyle->thumbBorderRadiusTr;
+    float thumbRadiusBl = scrollbarStyle->thumbBorderRadiusBl;
+    float thumbRadiusBr = scrollbarStyle->thumbBorderRadiusBr;
+    float thumbLeftRadiiSum   = thumbRadiusTl + thumbRadiusBl;
+    float thumbRightRadiiSum  = thumbRadiusTr + thumbRadiusBr;
+    float thumbTopRadiiSum    = thumbRadiusTl + thumbRadiusTr;
+    float thumbBottomRadiiSum = thumbRadiusBl + thumbRadiusBr;
+    if (thumbLeftRadiiSum   > thumbHeight) { float scale = thumbHeight / thumbLeftRadiiSum;   thumbRadiusTl *= scale; thumbRadiusBl *= scale; }
+    if (thumbRightRadiiSum  > thumbHeight) { float scale = thumbHeight / thumbRightRadiiSum;  thumbRadiusTr *= scale; thumbRadiusBr *= scale; }
+    if (thumbTopRadiiSum    > thumbWidth ) { float scale = thumbWidth  / thumbTopRadiiSum;    thumbRadiusTl *= scale; thumbRadiusTr *= scale; }
+    if (thumbBottomRadiiSum > thumbWidth ) { float scale = thumbWidth  / thumbBottomRadiiSum; thumbRadiusBl *= scale; thumbRadiusBr *= scale; }
+
+    // --------------------------
+    // --- Construct geometry ---
+    // --------------------------
+
+    // Thumb
+    BorderRectRenderData* thumbRData = Array_PushEmpty(borderRects);
+    thumbRData->x = thumbX;
+    thumbRData->y = thumbY;
+    thumbRData->z = z;
+    thumbRData->w = thumbWidth;
+    thumbRData->h = thumbHeight;
+    thumbRData->radiusTl = thumbRadiusTl;
+    thumbRData->radiusTr = thumbRadiusTr;
+    thumbRData->radiusBl = thumbRadiusBl;
+    thumbRData->radiusBr = thumbRadiusBr;
+    NuColor thumbBgCol = {
+        scrollbarStyle->thumbBackgroundR,
+        scrollbarStyle->thumbBackgroundG,
+        scrollbarStyle->thumbBackgroundB,
+        255
+    };
+    NuColor thumbBorderCol = {
+        scrollbarStyle->thumbBorderR,
+        scrollbarStyle->thumbBorderG,
+        scrollbarStyle->thumbBorderB,
+        255
+    };
+    thumbRData->backgroundRGBA = PackColorIntoUint32(thumbBgCol);
+    thumbRData->borderRGBA = PackColorIntoUint32(thumbBorderCol);
+    thumbRData->borderTop = scrollbarStyle->thumbBorderTop;
+    thumbRData->borderBottom = scrollbarStyle->thumbBorderBottom;
+    thumbRData->borderLeft = scrollbarStyle->thumbBorderLeft;
+    thumbRData->borderRight = scrollbarStyle->thumbBorderRight;
+    thumbRData->borderHairlineFlags = 0;
+    thumbRData->clipTop = 0;
+    thumbRData->clipBottom = 16000;
+    thumbRData->clipLeft = 0;
+    thumbRData->clipRight = 16000;
+}
 
 
 
@@ -444,7 +550,7 @@ void NU_GenerateDrawlists()
 
         // Precompute node inner rect
         float nodeInnerX, nodeInnerY, nodeInnerWidth, nodeInnerHeight = 0;
-        if (node->layoutFlags & OVERFLOW_VERTICAL_SCROLL) {
+        if (node->layoutFlags & (OVERFLOW_VERTICAL_SCROLL | OVERFLOW_VERTICAL_SCROLL_OVERLAY | OVERFLOW_VERTICAL_HIDDEN)) {
             nodeInnerY = node->base.y + node->base.borderTop + node->base.padTop;
             nodeInnerHeight = NODE_INNER_HEIGHT(node);
 
@@ -456,7 +562,7 @@ void NU_GenerateDrawlists()
                 }
             }
         }
-        if (node->layoutFlags & OVERFLOW_HORIZONTAL_SCROLL) {
+        if (node->layoutFlags & (OVERFLOW_HORIZONTAL_SCROLL | OVERFLOW_HORIZONTAL_SCROLL_OVERLAY | OVERFLOW_HORIZONTAL_HIDDEN)) {
             nodeInnerX = node->base.x + node->base.borderLeft + node->base.padLeft;
             nodeInnerWidth = NODE_INNER_WIDTH(node);
         }
@@ -484,7 +590,7 @@ void NU_GenerateDrawlists()
             }
 
             // if overflowed parent's bounds
-            if (child->type != NU_TYPE_WINDOW && child->type != NU_TYPE_THEAD && (node->layoutFlags & OVERFLOW_VERTICAL_SCROLL)) {
+            if (child->type != NU_TYPE_WINDOW && child->type != NU_TYPE_THEAD && (node->layoutFlags & (OVERFLOW_VERTICAL_SCROLL | OVERFLOW_VERTICAL_SCROLL_OVERLAY | OVERFLOW_VERTICAL_HIDDEN))) {
                 NodeOverlap verticalOverlap = NodeVerticalOverlapState(child, nodeInnerY, nodeInnerHeight);
 
                 // child not inside parent -> hide in this draw pass
@@ -750,6 +856,7 @@ void NU_Draw()
         SDL_GetWindowSizeInPixels(win->sdlWin, &winW_int, &winH_int);
         float winW = (float)winW_int;
         float winH = (float)winH_int;
+        float dpiScale = win->renderScale;
 
         // For each canvas in window
         // Perform an off screen render
@@ -810,15 +917,33 @@ void NU_Draw()
             Node* node = *(Node**)Array_Get(&drawList->drawNodes, n);
 
             // Border rect render data
-            Add_NodeRectRenderData(node, ComputeZ(node->layer + ABSOLUTE_Z_LAYER * NodeStatePosAbsolute(node), 0), NULL, &GUI.borderRectsRenderData);
-            if ((node->layoutFlags & OVERFLOW_VERTICAL_SCROLL) && node->base.contentHeight > NODE_INNER_HEIGHT(node)) {
-                Add_ScrollbarRenderData(node, ComputeZ(node->layer + ABSOLUTE_Z_LAYER * NodeStatePosAbsolute(node), 1), &GUI.stylesheet.scrollbarStyle, &GUI.borderRectsRenderData);
+            Add_NodeRectRenderData(node, ComputeZ(node->layer + ABSOLUTE_Z_LAYER * NodeStatePosAbsolute(node), 0), dpiScale, NULL, &GUI.borderRectsRenderData);
+            if (NODE_CONTENTS_OVERFLOW_V(node)) {
+
+                if ((node->layoutFlags & OVERFLOW_VERTICAL_SCROLL)) {
+                    Add_InlineScrollbarRenderData(
+                        node,
+                        ComputeZ(node->layer + ABSOLUTE_Z_LAYER * NodeStatePosAbsolute(node), 1),
+                        dpiScale,
+                        &GUI.stylesheet.scrollbarStyle,
+                        &GUI.borderRectsRenderData
+                    );
+                }
+                else if ((node->layoutFlags & OVERFLOW_VERTICAL_SCROLL_OVERLAY)) {
+                    Add_OverlayScrollbarRenderData(
+                        node,
+                        ComputeZ(node->layer + SCROLL_OVERLAY_Z_LAYER + ABSOLUTE_Z_LAYER * NodeStatePosAbsolute(node), 4),
+                        dpiScale,
+                        &GUI.stylesheet.scrollbarStyle,
+                        &GUI.borderRectsRenderData
+                    );
+                }
             }
 
             // Text content render data
             if (NODE_HAS_TEXT_CONTENT(node)) {
                 Array* textRenderData = Array_Get(&GUI.perFontTextRenderData, node->fontIdx);
-                NU_AddNodeTextToRenderDataArray(node, NULL, ComputeZ(node->layer + ABSOLUTE_Z_LAYER * NodeStatePosAbsolute(node), 1), textRenderData);
+                NU_AddNodeTextToRenderDataArray(node, NULL, ComputeZ(node->layer + ABSOLUTE_Z_LAYER * NodeStatePosAbsolute(node), 1), dpiScale, textRenderData);
             }
 
             // Text input render data
@@ -833,7 +958,7 @@ void NU_Draw()
                 clip.radiusBL = 0;
                 clip.radiusBR = 0;
                 Array* clippedTextRenderData = Array_Get(&GUI.perFontClippedTextRenderData, node->fontIdx);
-                AddTextInputRenderData(node, &clip, clippedTextRenderData, &GUI.borderRectsRenderData);
+                AddTextInputRenderData(node, &clip, dpiScale, clippedTextRenderData, &GUI.borderRectsRenderData);
             }
 
             // Image render data
@@ -877,13 +1002,13 @@ void NU_Draw()
 
             // Border rect render data
             ClipBounds* clip = Array_Get(&GUI.displayManager.clipArray, node->clipIndex);
-            Add_NodeRectRenderData(node, ComputeZ(node->layer + ABSOLUTE_Z_LAYER * NodeStatePosAbsolute(node), 0), clip, &GUI.borderRectsRenderData);
+            Add_NodeRectRenderData(node, ComputeZ(node->layer + ABSOLUTE_Z_LAYER * NodeStatePosAbsolute(node), 0), dpiScale, clip, &GUI.borderRectsRenderData);
 
             // Text content render data
             if (NODE_HAS_TEXT_CONTENT(node)) {
                 Font* font = Stylesheet_Get_Font(&GUI.stylesheet, node->fontIdx);
                 Array* textRenderData = Array_Get(&GUI.perFontClippedTextRenderData, node->fontIdx);
-                NU_AddNodeTextToRenderDataArray(node, clip, ComputeZ(node->layer + ABSOLUTE_Z_LAYER * NodeStatePosAbsolute(node), 1), textRenderData);
+                NU_AddNodeTextToRenderDataArray(node, clip, ComputeZ(node->layer + ABSOLUTE_Z_LAYER * NodeStatePosAbsolute(node), 1), dpiScale, textRenderData);
             }
 
             // Text input render data
@@ -903,7 +1028,7 @@ void NU_Draw()
                 innerClip.radiusBL = 0;
                 innerClip.radiusBR = 0;
                 Array* clippedTextRenderData = Array_Get(&GUI.perFontClippedTextRenderData, node->fontIdx);
-                AddTextInputRenderData(node, &innerClip, clippedTextRenderData, &GUI.borderRectsRenderData);
+                AddTextInputRenderData(node, &innerClip, dpiScale, clippedTextRenderData, &GUI.borderRectsRenderData);
             }
 
             // Image render data
@@ -971,11 +1096,11 @@ void NU_Draw()
             // Composite already drawn canvas
             else {
                 ImageRenderData renderData;
-                renderData.x = node->base.x + node->base.borderLeft + node->base.padLeft;
-                renderData.y = node->base.y + node->base.borderTop + node->base.padTop;
+                renderData.x = floorf((node->base.x + node->base.borderLeft + node->base.padLeft) * dpiScale);
+                renderData.y = floorf((node->base.y + node->base.borderTop + node->base.padTop) * dpiScale);
                 renderData.z = ComputeZ(node->layer + ABSOLUTE_Z_LAYER * NodeStatePosAbsolute(node), 1);
-                renderData.w = NODE_INNER_WIDTH(node);
-                renderData.h = NODE_INNER_HEIGHT(node);
+                renderData.w = floorf(NODE_INNER_WIDTH(node) * dpiScale);
+                renderData.h = floorf(NODE_INNER_HEIGHT(node) * dpiScale);
                 renderData.u0 = 0.0f;
                 renderData.v0 = 0.0f;
                 renderData.u1 = 1.0f;

@@ -66,36 +66,42 @@ static void NU_Prepass(BreadthFirstSearch* bfs, Array* scrollAutoNodes)
         // Compute content width / height for special node types
         if (node->type == NU_TYPE_IMAGE)
         {
+            // Get inverse dpi scale
+            Window* window = DisplayManager_GetNodeWindow(&GUI.displayManager, node);
+            double inverseDpiScale = 1.0f / window->renderScale;
+
             // Get image dimensions
-            uint16 w, h;
-            ImageResourceManager_GetImageSize(&GUI.imageResourceManager, node->special.image.imageHandle, &w, &h);
+            uint16 wPx, hPx;
+            ImageResourceManager_GetImageSize(&GUI.imageResourceManager, node->special.image.imageHandle, &wPx, &hPx);
+            float wFl = (float)(wPx) * inverseDpiScale;
+            float hFl = (float)(hPx) * inverseDpiScale;
 
             const bool wIntrinsic = (node->special.image.widthDimType  == IMAGE_DIM_INTRINSIC);
             const bool hIntrinsic = (node->special.image.heightDimType == IMAGE_DIM_INTRINSIC);
-            const bool wAspect    = (node->special.image.widthDimType  == IMAGE_DIM_ASPECT);
-            const bool hAspect    = (node->special.image.heightDimType == IMAGE_DIM_ASPECT);
-            const float aspect = (h > 0) ? ((float)w / (float)h) : 1.0f;
+            const bool wAspect = (node->special.image.widthDimType  == IMAGE_DIM_ASPECT);
+            const bool hAspect = (node->special.image.heightDimType == IMAGE_DIM_ASPECT);
+            const float aspect = (hFl > 0) ? (wFl / hFl) : 1.0f;
 
             float contentW = 0.0f;
             float contentH = 0.0f;
 
             // Both aspect? -> render both intrisic
             if (wAspect && hAspect) {
-                contentW = (float)w;
-                contentH = (float)h;
+                contentW = wFl;
+                contentH = hFl;
             }
             else {
                 // Intrinsic axes come straight from the image.
-                if (wIntrinsic) contentW = (float)w;
-                if (hIntrinsic) contentH = (float)h;
+                if (wIntrinsic) contentW = wFl;
+                if (hIntrinsic) contentH = hFl;
 
                 // Derrive aspect width / height from other (non aspect) dimension
                 if (wAspect) {
-                    float innerHeight = hIntrinsic ? (float)h : (node->base.preferredHeight - borderPadHeight);
+                    float innerHeight = hIntrinsic ? hFl : (node->base.preferredHeight - borderPadHeight);
                     contentW = innerHeight * aspect;
                 }
                 if (hAspect) {
-                    float innerWidth = wIntrinsic ? (float)w : (node->base.preferredWidth - borderPadWidth);
+                    float innerWidth = wIntrinsic ? wFl : (node->base.preferredWidth - borderPadWidth);
                     contentH = innerWidth / aspect;
                 }
             }
@@ -105,21 +111,18 @@ static void NU_Prepass(BreadthFirstSearch* bfs, Array* scrollAutoNodes)
         else if (node->type == NU_TYPE_WINDOW) {
             int winWidth, winHeight;
             SDL_Window* window = DisplayManager_GetNodeSDLWindow(&GUI.displayManager, node);
-            SDL_GetWindowSizeInPixels(window, &winWidth, &winHeight);
+            SDL_GetWindowSize(window, &winWidth, &winHeight);
             node->base.contentWidth = winWidth;
             node->base.contentHeight = winHeight;
         }
         else if (NODE_HAS_TEXT_CONTENT(node)) {
             Font* font = Stylesheet_Get_Font(&GUI.stylesheet, node->fontIdx);
-
-
-            // Calculate text width -> drives content width
             float text_width = NU_Calculate_Text_Unwrapped_Width(font, node->special.text.textContent);
             node->base.contentWidth = text_width;
         }
         else if (node->type == NU_TYPE_INPUT) {
             Font* font = Stylesheet_Get_Font(&GUI.stylesheet, node->fontIdx);
-            node->base.contentHeight = font->line_height;
+            node->base.contentHeight = Font_LogicalLineHeight(font);
         }
 
         // Enforce constraint -> min >= borderAndPad
@@ -219,7 +222,7 @@ static void NU_PropagateChildHeightsToParents(ReverseBreadthFirstSearch* rbfs)
 
         // Recalculate height to account for content height
         if (node->type != NU_TYPE_WINDOW) {
-            if (!(node->layoutFlags & OVERFLOW_VERTICAL_SCROLL)) {
+            if (!(node->layoutFlags & (OVERFLOW_VERTICAL_SCROLL|OVERFLOW_VERTICAL_SCROLL_OVERLAY))) {
                 node->base.height = node->base.contentHeight + NODE_BORDER_PAD_HEIGHT(node);
             }
             NU_ApplyMinMaxHeightConstraint(node);
@@ -847,7 +850,7 @@ static void NU_PositionChildrenHorizontally(Node* node, float scrollbarThickness
 static void NU_PositionChildrenVertically(Node* node, float scrollbarThickness)
 {
     float y_scroll_offset = 0.0f;
-    if ((node->layoutFlags & OVERFLOW_VERTICAL_SCROLL) && NODE_CONTENTS_OVERFLOW_V(node))
+    if ((node->layoutFlags & (OVERFLOW_VERTICAL_SCROLL | OVERFLOW_VERTICAL_SCROLL_OVERLAY)) && NODE_CONTENTS_OVERFLOW_V(node))
     {
         float track_h = node->base.height - node->base.borderTop - node->base.borderBottom;
         float inner_height_w_pad = track_h - node->base.padTop - node->base.padBottom;

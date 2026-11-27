@@ -132,14 +132,12 @@ static SDL_AppResult SDLCALL NU_Internal_Init(void **appstate, int argc, char *a
 
     // Create stylesheet from css
     if (!Stylesheet_Create(&GUI.stylesheet, &GUI.threadPool, g_Config->cssPath, &GUI.imageResourceManager, &GUI.displayManager)) {
-        NU_FREE(); return SDL_APP_FAILURE;
+        return SDL_APP_FAILURE;
     }
 
     // Create from xml template
     if (g_Config->xmlPath) {
-        if (!NU_Internal_Load_XML(g_Config->xmlPath, &GUI.imageResourceManager, &GUI.displayManager)) {
-            NU_FREE(); return SDL_APP_FAILURE;
-        }
+        if (!NU_Internal_Load_XML(g_Config->xmlPath, &GUI.imageResourceManager, &GUI.displayManager)) return SDL_APP_FAILURE;
         rootNode = GUI.tree.root;
     }
     // Create tree + root window node
@@ -168,12 +166,9 @@ static SDL_AppResult SDLCALL NU_Internal_Init(void **appstate, int argc, char *a
         Array_Init(clippedTextRenderData, sizeof(ClippedGlyphRenderData), 512);
     }
 
-    // Apply css
-    timer_start();
-    if (!NU_Internal_Apply_Stylesheet_Parallel(&GUI.stylesheet, &GUI.threadPool)) {
-        NU_FREE(); return SDL_APP_FAILURE;
-    }
-    timer_stop();
+    if (!NU_Internal_Apply_Stylesheet(&GUI.stylesheet, GUI.tree.root)) return SDL_APP_FAILURE;
+
+    printf("node size: %lu\n", sizeof(Node));
 
     // Initial layout calculation
     NU_Layout();

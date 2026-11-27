@@ -44,11 +44,6 @@ float insideClipping(vec2 p, vec4 rect, vec4 r)
 
 void main()
 {
-    if (vScreenPos.x < vClipRect.x || vScreenPos.x > vClipRect.z ||
-        vScreenPos.y < vClipRect.y || vScreenPos.y > vClipRect.w) {
-        discard;
-    }
-
     if (insideClipping(vScreenPos, vClipRect, vClipRadii) == 0.0) {
         discard;
     }

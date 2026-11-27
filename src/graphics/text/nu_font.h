@@ -17,8 +17,8 @@ enum FontAtlasState {
 
 typedef struct {
     FT_UInt index;
-    uint16 width;
-    uint16 height;
+    float32 width;
+    float32 height;
     float32 bearingX;
     float32 bearingY;
     float32 advance;
@@ -45,6 +45,8 @@ typedef struct
     FontAtlas atlas;
     Array Ascii_Glyphs;
     Hashmap UTF8_Glyphs;
+    String filepath;
+    int32 height;
     int32 heightPixels;
     int32 fontWeight;
     float32 y_max;
@@ -52,9 +54,13 @@ typedef struct
     float32 ascent;
     float32 descent;
     float32 line_height;
+    float32 dpiScale;
+    float32 inverseDpiScale;
     FT_Int32 loadFlags;
     FT_Int32 renderFlags;
+    int32 nextDpiVariationFontIdx;
     bool subpixelRendering;
+    bool queuedOrCreated;
 } Font;
 
 void FontAtlas_Create(FontAtlas* atlas, int32 width, int32 height, bool subpixelRendering)
@@ -72,16 +78,20 @@ void FontAtlas_Create(FontAtlas* atlas, int32 width, int32 height, bool subpixel
     atlas->updateState = FONT_ATLAS_STATE_MUST_UPLOAD;
 }
 
-void FontAtlas_AddGlyph(FontAtlas* atlas, Glyph* glyph, FT_Bitmap* bmp)
+void FontAtlas_AddGlyph(FontAtlas* atlas, Font* font, Glyph* glyph, FT_Bitmap* bmp)
 {
+    float dpiScale = font->dpiScale;
+    int32 glyphWPx = (int32)(glyph->width * dpiScale);
+    int32 glyphHPx = (int32)(glyph->height * dpiScale);
+
     // Wrap onto new row if necessary
     int32 width_remaining = atlas->width - atlas->penX;
-    if (width_remaining < glyph->width) {
+    if (width_remaining < glyphWPx) {
         atlas->penX = 0;
         atlas->penY += atlas->tallestInRow;
         atlas->tallestInRow = 0;
     }
-    atlas->tallestInRow = MAX(atlas->tallestInRow, glyph->height);
+    atlas->tallestInRow = MAX(atlas->tallestInRow, glyphHPx);
 
     // Set glyph UVs
     glyph->u = (float32)atlas->penX;
@@ -90,9 +100,9 @@ void FontAtlas_AddGlyph(FontAtlas* atlas, Glyph* glyph, FT_Bitmap* bmp)
     int32 channels = 1; if (atlas->subpixelRendering) channels = 4;
 
     // Resize atlas if needed
-    if (atlas->penY + glyph->height >= atlas->height) {
+    if (atlas->penY + glyphHPx >= atlas->height) {
         size_t old_size = channels * atlas->width * atlas->height;
-        atlas->height += max(atlas->height / 2, glyph->height);
+        atlas->height += max(atlas->height / 2, glyphHPx);
         size_t new_size = channels * atlas->width * atlas->height;
         unsigned char* new_buffer = realloc(atlas->buffer, new_size);
         memset(new_buffer + old_size, 0, new_size - old_size);
@@ -106,13 +116,13 @@ void FontAtlas_AddGlyph(FontAtlas* atlas, Glyph* glyph, FT_Bitmap* bmp)
     }
 
     // Copy row by row
-    for (int32 row = 0; row < glyph->height; row++) {
+    for (int32 row = 0; row < glyphHPx; row++) {
         unsigned char* src = bmp->buffer + row * bmp->pitch;
         unsigned char* dst = atlas->buffer + ((atlas->penY + row) * atlas->width + atlas->penX) * channels;
 
         if (atlas->subpixelRendering) {
             // FreeType LCD bitmap is 3 bytes/px; atlas is 4 bytes/px (RGBA)
-            for (int32 x = 0; x < glyph->width; x++) {
+            for (int32 x = 0; x < glyphWPx; x++) {
                 dst[x * 4 + 0] = src[x * 3 + 0];
                 dst[x * 4 + 1] = src[x * 3 + 1];
                 dst[x * 4 + 2] = src[x * 3 + 2];
@@ -120,11 +130,19 @@ void FontAtlas_AddGlyph(FontAtlas* atlas, Glyph* glyph, FT_Bitmap* bmp)
             }
         }
         else {
-            memcpy(dst, src, glyph->width);
+            memcpy(dst, src, glyphWPx);
         }
     }
 
-    atlas->penX += glyph->width;
+    atlas->penX += glyphWPx;
+}
+
+void Font_Init(Font* font, const char* filepath, int32 height, int32 fontWeight)
+{
+    font->filepath = StringCreate(filepath);
+    font->height = height;
+    font->fontWeight = fontWeight;
+    font->nextDpiVariationFontIdx = -1;
 }
 
 int32 Font_UpdateGPU(
@@ -160,9 +178,11 @@ int32 Font_UpdateGPU(
     return 1;
 }
 
-int32 Font_CreateFromFace(Font* font, FT_Face face, int32 heightPixels, int32 fontWeight, bool subpixelRendering)
+void Font_CreateFromFace(Font* font, FT_Face face, float dpiScale, bool subpixelRendering)
 {
-    heightPixels = min(heightPixels, 256);
+    font->heightPixels = min(font->height * dpiScale, 256);
+    font->dpiScale = dpiScale;
+    font->inverseDpiScale = 1.0f / dpiScale;
     font->subpixelRendering = subpixelRendering;
 
     int32 channels = 1;
@@ -175,7 +195,7 @@ int32 Font_CreateFromFace(Font* font, FT_Face face, int32 heightPixels, int32 fo
     }
 
     // Set font height
-    FT_Set_Pixel_Sizes(face, 0, (FT_UInt)heightPixels);
+    FT_Set_Pixel_Sizes(face, 0, (FT_UInt)font->heightPixels);
 
     // Set font weight (if variable font)
     if (face->face_flags & FT_FACE_FLAG_MULTIPLE_MASTERS) {
@@ -190,7 +210,7 @@ int32 Font_CreateFromFace(Font* font, FT_Face face, int32 heightPixels, int32 fo
             for (int32 i = 0; i < mm->num_axis; i++) {
                 if (mm->axis[i].tag == FT_MAKE_TAG('w','g','h','t')) {
                     FT_Var_Axis* axis = &mm->axis[i];
-                    float32 t = (fontWeight - 100.0f) / 800.0f;
+                    float32 t = (font->fontWeight - 100.0f) / 800.0f;
                     t = t < 0.0f ? 0.0f : (t > 1.0f ? 1.0f : t);
                     coords[i] = axis->minimum + (FT_Fixed)((axis->maximum - axis->minimum) * t);
                     break;
@@ -204,12 +224,12 @@ int32 Font_CreateFromFace(Font* font, FT_Face face, int32 heightPixels, int32 fo
     }
 
     FT_Size_Metrics* metrics = &face->size->metrics;
-    font->heightPixels = metrics->height >> 6;
-    font->y_max         = (float32)(face->bbox.yMax >> 6);
-    font->y_min         = (float32)(face->bbox.yMin >> 6);
-    font->ascent        = (float32)(face->size->metrics.ascender >> 6);
-    font->descent       = (float32)(face->size->metrics.descender >> 6);
-    font->line_height   = (float32)(face->size->metrics.height >> 6);
+    font->heightPixels  = (metrics->height >> 6) * font->inverseDpiScale;
+    font->y_max         = (float32)(face->bbox.yMax >> 6) * font->inverseDpiScale;
+    font->y_min         = (float32)(face->bbox.yMin >> 6) * font->inverseDpiScale;
+    font->ascent        = (float32)(face->size->metrics.ascender >> 6) * font->inverseDpiScale;
+    font->descent       = (float32)(face->size->metrics.descender >> 6) * font->inverseDpiScale;
+    font->line_height   = (float32)(face->size->metrics.height >> 6) * font->inverseDpiScale;
 
     // Init font storage and datastructures
     Array_Init(&font->Ascii_Glyphs, sizeof(Glyph), 128);
@@ -225,23 +245,22 @@ int32 Font_CreateFromFace(Font* font, FT_Face face, int32 heightPixels, int32 fo
         if (FT_Render_Glyph(face->glyph, font->renderFlags)) continue;
         FT_Bitmap* bmp = &face->glyph->bitmap;
 
-        // Store glyph metrics
+        // Store glyph metrics (convert pixels to logical units)
         Glyph glyph;
         glyph.index    = glyph_index;
-        glyph.width    = (uint16)bmp->width;
-        glyph.height   = (uint16)bmp->rows;
-        glyph.bearingX = face->glyph->bitmap_left;
-        glyph.bearingY = face->glyph->bitmap_top;
-        glyph.advance  = (float32)(face->glyph->advance.x >> 6);
+        glyph.width    = (float32)(bmp->width) * font->inverseDpiScale;
+        glyph.height   = (float32)(bmp->rows) * font->inverseDpiScale;
+        glyph.bearingX = (float32)(face->glyph->bitmap_left) * font->inverseDpiScale;
+        glyph.bearingY = (float32)(face->glyph->bitmap_top) * font->inverseDpiScale;
+        glyph.advance  = (float32)(face->glyph->advance.x >> 6) * font->inverseDpiScale;
         Array_Push(&font->Ascii_Glyphs, &glyph);
         Glyph* stored_glyph = Array_Get(&font->Ascii_Glyphs, glyph_char - 32);
 
         // Store bitmap in font atlas
-        FontAtlas_AddGlyph(&font->atlas, stored_glyph, bmp);
+        FontAtlas_AddGlyph(&font->atlas, font, stored_glyph, bmp);
     }
 
     font->face = face;
-    return 1; // Success
 }
 
 Glyph* Font_AddUncachedGlyph(Font* font, uint32 codepoint)
@@ -258,37 +277,39 @@ Glyph* Font_AddUncachedGlyph(Font* font, uint32 codepoint)
     // Store glyph metrics
     Glyph glyph;
     glyph.index    = glyph_index;
-    glyph.width    = (uint16)bmp->width;
-    glyph.height   = (uint16)bmp->rows;
-    glyph.bearingX = font->face->glyph->bitmap_left;
-    glyph.bearingY = font->face->glyph->bitmap_top;
-    glyph.advance  = (float32)(font->face->glyph->advance.x >> 6);
+    glyph.width    = (float32)(bmp->width) * font->inverseDpiScale;
+    glyph.height   = (float32)(bmp->rows) * font->inverseDpiScale;
+    glyph.bearingX = (float32)(font->face->glyph->bitmap_left) * font->inverseDpiScale;
+    glyph.bearingY = (float32)(font->face->glyph->bitmap_top) * font->inverseDpiScale;
+    glyph.advance  = (float32)(font->face->glyph->advance.x >> 6) * font->inverseDpiScale;
     Hashmap_Set(&font->UTF8_Glyphs, &codepoint, &glyph);
     Glyph* stored_glyph = Hashmap_Get(&font->UTF8_Glyphs, &codepoint);
 
     // Store bitmap in font atlas
-    FontAtlas_AddGlyph(&font->atlas, stored_glyph, bmp);
+    FontAtlas_AddGlyph(&font->atlas, font, stored_glyph, bmp);
     return stored_glyph;
 }
 
-int32 Font_Create(Font* font, const char* filepath, int32 heightPixels, int32 fontWeight, bool subpixelRendering)
+int32 Font_Create(Font* font, float dpiScale, bool subpixelRendering)
 {
     FT_Face face;
-    FT_Error error = FT_New_Face(nu_global_freetype, filepath, 0, &face);
+    FT_Error error = FT_New_Face(nu_global_freetype, StringCstr(font->filepath), 0, &face);
     if (error) return 0;
-
-    return Font_CreateFromFace(font, face, heightPixels, fontWeight, subpixelRendering);
+    Font_CreateFromFace(font, face, dpiScale, subpixelRendering);
+    return 1;
 }
 
-int32 Font_CreateDefault(Font* font, int32 heightPixels, int32 fontWeight, bool subpixelRendering)
+int32 Font_CreateDefault(Font* font, int32 height, int32 fontWeight, float dpiScale, bool subpixelRendering)
 {
     FT_Face face;
     FT_Error error = FT_New_Memory_Face(nu_global_freetype, (unsigned char*)nu_default_ttf, nu_default_ttf_len, 0, &face);
-    if (error) {
-        return 0;
-    }
+    if (error) return 0;
 
-    return Font_CreateFromFace(font, face, heightPixels, fontWeight, subpixelRendering);
+    font->height = height;
+    font->fontWeight = fontWeight;
+    font->filepath = NULL;
+    Font_CreateFromFace(font, face, dpiScale, subpixelRendering);
+    return 1;
 }
 
 void Font_Free(Font* font, VkDevice device, VkDescriptorPool fontPool)
@@ -297,6 +318,7 @@ void Font_Free(Font* font, VkDevice device, VkDescriptorPool fontPool)
     Array_Free(&font->Ascii_Glyphs);
     Hashmap_Free(&font->UTF8_Glyphs);
     free(font->atlas.buffer);
+    if (font->filepath) StringFree(font->filepath);
     FontImageGPU_Destroy(&font->atlas.fontImageGPU, device, fontPool);
 }
 
@@ -321,5 +343,10 @@ inline float32 Font_GetKerning(Font* font, FT_UInt leftIndex, FT_UInt rightIndex
 {
     FT_Vector kern; kern.x = 0.0f;
     FT_Get_Kerning(font->face, leftIndex, rightIndex, FT_KERNING_UNSCALED, &kern);
-    return kern.x >> 6;
+    return (kern.x >> 6) * font->inverseDpiScale;
+}
+
+inline float32 Font_LogicalLineHeight(Font* font)
+{
+    return font->line_height;
 }

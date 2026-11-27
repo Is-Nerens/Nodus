@@ -9,7 +9,7 @@
 #define STYLE_SHOULD_APPLY_TO_NODE(mask) (propertiesToApplyFlags & (mask))
 
 // This should be optimised (branchless)
-static void Stylesheet_ApplyStyleItemToNode(StyleItem* item, Node* node)
+static void Stylesheet_ApplyStyleItemToNode(StyleItem* item, Node* node, float dpiScale)
 {
     // Bitflags of properties that should apply
     uint64_t propertiesToApplyFlags = item->propertyFlags & ~node->overrideStyleFlags;
@@ -81,10 +81,22 @@ static void Stylesheet_ApplyStyleItemToNode(StyleItem* item, Node* node)
         (propertiesToApplyFlags & PROPERTY_FLAG_BORDER_LEFT) ||
         (propertiesToApplyFlags & PROPERTY_FLAG_BORDER_RIGHT)
     ) {
-        if (STYLE_SHOULD_APPLY_TO_NODE(PROPERTY_FLAG_BORDER_TOP)) node->base.borderTop = item->borderTop;
-        if (STYLE_SHOULD_APPLY_TO_NODE(PROPERTY_FLAG_BORDER_BOTTOM)) node->base.borderBottom = item->borderBottom;
-        if (STYLE_SHOULD_APPLY_TO_NODE(PROPERTY_FLAG_BORDER_LEFT)) node->base.borderLeft = item->borderLeft;
-        if (STYLE_SHOULD_APPLY_TO_NODE(PROPERTY_FLAG_BORDER_RIGHT)) node->base.borderRight = item->borderRight;
+        if (STYLE_SHOULD_APPLY_TO_NODE(PROPERTY_FLAG_BORDER_TOP)) {
+            node->base.borderTop = item->borderTop;
+            node->base.borderHairlineFlags = (node->base.borderHairlineFlags & ~BORDER_TOP_HAIRLINE) | (item->borderHairlineFlags & BORDER_TOP_HAIRLINE);
+        }
+        if (STYLE_SHOULD_APPLY_TO_NODE(PROPERTY_FLAG_BORDER_BOTTOM)) {
+            node->base.borderBottom = item->borderBottom;
+            node->base.borderHairlineFlags = (node->base.borderHairlineFlags & ~BORDER_BOTTOM_HAIRLINE) | (item->borderHairlineFlags & BORDER_BOTTOM_HAIRLINE);
+        }
+        if (STYLE_SHOULD_APPLY_TO_NODE(PROPERTY_FLAG_BORDER_LEFT)) {
+            node->base.borderLeft = item->borderLeft;
+            node->base.borderHairlineFlags = (node->base.borderHairlineFlags & ~BORDER_LEFT_HAIRLINE) | (item->borderHairlineFlags & BORDER_LEFT_HAIRLINE);
+        }
+        if (STYLE_SHOULD_APPLY_TO_NODE(PROPERTY_FLAG_BORDER_RIGHT)) {
+            node->base.borderRight = item->borderRight;
+            node->base.borderHairlineFlags = (node->base.borderHairlineFlags & ~BORDER_RIGHT_HAIRLINE) | (item->borderHairlineFlags & BORDER_RIGHT_HAIRLINE);
+        }
     }
 
     // Optimisation -> properties are usually set together (ACCELERATE THE "FALSE" CASE)
@@ -130,10 +142,12 @@ static void Stylesheet_ApplyStyleItemToNode(StyleItem* item, Node* node)
         TextInput* textInput = Container_Get(&GUI.textInputs, node->special.input.textInputHandle);
         textInput->type = item->inputType;
     }
-    if (STYLE_SHOULD_APPLY_TO_NODE(PROPERTY_FLAG_FONT)) node->fontIdx = item->fontIdx;
+    if (STYLE_SHOULD_APPLY_TO_NODE(PROPERTY_FLAG_FONT)) {
+        node->fontIdx = item->fontIdx;
+    }
 }
 
-void Stylesheet_ApplyVariations(Stylesheet* ss, StyleItem* item, Node* node, int screenWidth)
+void Stylesheet_ApplyVariations(Stylesheet* ss, StyleItem* item, Node* node, int screenWidth, float dpiScale)
 {
     for (int i=0; i<ss->screenQueries.size; i++)
     {
@@ -147,7 +161,7 @@ void Stylesheet_ApplyVariations(Stylesheet* ss, StyleItem* item, Node* node, int
             item = Array_Get(&ss->items, item->nextVariationIndex);
         }
         if (applies && item->screenQueryIndex == i) {
-            Stylesheet_ApplyStyleItemToNode(item, node);
+            Stylesheet_ApplyStyleItemToNode(item, node, dpiScale);
         }
     }
 }
@@ -159,6 +173,9 @@ void Stylesheet_ApplyStyleToNode(Stylesheet* ss, Node* node, StylePseudoClass ps
     // Get containing screen width
     Window* win = DisplayManager_GetNodeWindow(&GUI.displayManager, node);
     int displayWidthPx = win->displayWidthPx;
+    float dpiScale = win->renderScale;
+
+    uint8 initialFontIdx = node->fontIdx;
 
     // Get the style items
     StyleItem* defaultItem = Array_Get(&ss->items, 0);
@@ -204,68 +221,156 @@ void Stylesheet_ApplyStyleToNode(Stylesheet* ss, Node* node, StylePseudoClass ps
     }
 
     // Apply style items in order
-    Stylesheet_ApplyStyleItemToNode(defaultItem, node);
-    Stylesheet_ApplyVariations(ss, defaultItem, node, displayWidthPx);
+    Stylesheet_ApplyStyleItemToNode(defaultItem, node, dpiScale);
+    //Stylesheet_ApplyVariations(ss, defaultItem, node, displayWidthPx);
 
     if (tagItem)
     {
         // Base tag item
-        Stylesheet_ApplyStyleItemToNode(tagItem, node);
-        Stylesheet_ApplyVariations(ss, tagItem, node, displayWidthPx);
+        Stylesheet_ApplyStyleItemToNode(tagItem, node, dpiScale);
+        //Stylesheet_ApplyVariations(ss, tagItem, node, displayWidthPx);
     }
 
     if (classItem)
     {
         // Base class item
-        Stylesheet_ApplyStyleItemToNode(classItem, node);
-        Stylesheet_ApplyVariations(ss, classItem, node, displayWidthPx);
+        Stylesheet_ApplyStyleItemToNode(classItem, node, dpiScale);
+        //Stylesheet_ApplyVariations(ss, classItem, node, displayWidthPx);
     }
 
     if (idItem)
     {
         // Base id item
-        Stylesheet_ApplyStyleItemToNode(idItem, node);
-        Stylesheet_ApplyVariations(ss, idItem, node, displayWidthPx);
+        Stylesheet_ApplyStyleItemToNode(idItem, node, dpiScale);
+        //Stylesheet_ApplyVariations(ss, idItem, node, displayWidthPx);
     }
 
     // Pseudo tag item
     if (tagPseudoItem) {
-        Stylesheet_ApplyStyleItemToNode(tagPseudoItem, node);
-        Stylesheet_ApplyVariations(ss, tagPseudoItem, node, displayWidthPx);
+        Stylesheet_ApplyStyleItemToNode(tagPseudoItem, node, dpiScale);
+        //Stylesheet_ApplyVariations(ss, tagPseudoItem, node, displayWidthPx);
     }
 
     // Pseudo class item
     if (classPseudoItem) {
-        Stylesheet_ApplyStyleItemToNode(classPseudoItem, node);
-        Stylesheet_ApplyVariations(ss, classPseudoItem, node, displayWidthPx);
+        Stylesheet_ApplyStyleItemToNode(classPseudoItem, node, dpiScale);
+        //Stylesheet_ApplyVariations(ss, classPseudoItem, node, displayWidthPx);
     }
 
     // Pseudo id item
     if (idPseudoItem) {
-        Stylesheet_ApplyStyleItemToNode(idPseudoItem, node);
-        Stylesheet_ApplyVariations(ss, idPseudoItem, node, displayWidthPx);
+        Stylesheet_ApplyStyleItemToNode(idPseudoItem, node, dpiScale);
+        //Stylesheet_ApplyVariations(ss, idPseudoItem, node, displayWidthPx);
+    }
+
+    // Ensure node font exists and is created
+    if (NODE_CAN_HAVE_TEXT_CONTENT(node))
+    {
+        Font* font = Array_Get(&ss->fonts, node->fontIdx);
+
+        // If the font is uncreated -> add a job with the window's dpiScale
+        if (!font->queuedOrCreated) {
+            Stylesheet_FontLoadJob* fontJob = Array_PushEmpty(&ss->fontJobs);
+            fontJob->dpiScale = dpiScale;
+            fontJob->fontIdx = node->fontIdx;
+            fontJob->stylesheet = ss;
+            font->dpiScale = dpiScale;
+            font->queuedOrCreated = true;
+        }
+        // Font is created but has the wrong dpiScale -> find or create a variation
+        else if (font->dpiScale != dpiScale) {
+            uint8 baseFontIdx = node->fontIdx;
+            int fontIdx = font->nextDpiVariationFontIdx;
+
+            // Search for correct variation
+            while (fontIdx != -1) {
+                font = Array_Get(&ss->fonts, fontIdx);
+                if (font->dpiScale == dpiScale) break;
+                fontIdx = font->nextDpiVariationFontIdx;
+            }
+
+            // No matching variation found -> create one
+            if (fontIdx == -1) {
+                Font* baseFont = Array_Get(&ss->fonts, baseFontIdx);
+                Font* newFont = Array_PushEmpty(&ss->fonts);
+                uint8 newFontIndex = Array_Length(&ss->fonts) - 1;
+                Font_Init(newFont, StringCstr(baseFont->filepath), baseFont->height, baseFont->fontWeight);
+                newFont->dpiScale = dpiScale;
+                newFont->nextDpiVariationFontIdx = -1;
+                newFont->queuedOrCreated = true;
+
+                // Reacquire due to potential realloc
+                baseFont = Array_Get(&ss->fonts, baseFontIdx);
+
+                // Add to base font chain
+                Font* lastFont = baseFont;
+                while (lastFont->nextDpiVariationFontIdx != -1) {
+                    lastFont = Array_Get(&ss->fonts, lastFont->nextDpiVariationFontIdx);
+                }
+                lastFont->nextDpiVariationFontIdx = newFontIndex;
+
+                // Add job
+                Stylesheet_FontLoadJob* fontJob = Array_PushEmpty(&ss->fontJobs);
+                fontJob->dpiScale = dpiScale;
+                fontJob->fontIdx = newFontIndex;
+                fontJob->stylesheet = ss;
+
+                // Point node to new font
+                node->fontIdx = newFontIndex;
+            }
+            // Point node to existing variation
+            else {
+                node->fontIdx = fontIdx;
+            }
+        }
     }
 }
 
-int Stylesheet_ApplyToBranch(Stylesheet* stylesheet, Node* root)
+
+int Stylesheet_FontLoaderThread(void* data)
 {
-    // Traverse tree using DFS
+    Stylesheet_FontLoadJob* job = (Stylesheet_FontLoadJob*)data;
+    Font* font = Array_Get(&job->stylesheet->fonts, job->fontIdx);
+    Font_Create(font, job->dpiScale, false);
+    return 0;
+}
+
+int Stylesheet_CreateUncreatedFonts(Stylesheet* ss)
+{
+    // Load fonts in parallel
+    for (uint32 i=0; i<Array_Length(&ss->fontJobs); i++) {
+        Stylesheet_FontLoadJob* job = Array_Get(&ss->fontJobs, i);
+        if (!ThreadPool_Submit(&GUI.threadPool, Stylesheet_FontLoaderThread, job)) return 0;
+    }
+    ThreadPool_Wait(&GUI.threadPool);
+
+    // Clear font jobs array
+    Array_Clear(&ss->fontJobs);
+
+    // No fonts loaded -> default load embedded font
+    if (Array_Length(&ss->fonts) == 0) {
+        Font* font = Array_PushEmpty(&ss->fonts); // FontID will be 0
+        if (Font_CreateDefault(font, 14, 400, 1.0f, false)) {
+            return 1;
+        }
+    }
+
+    // Success
+    return 1;
+}
+
+
+int NU_Internal_Apply_Stylesheet(Stylesheet* stylesheet, Node* root)
+{
+    // Traverse tree using DFS and apply styles
     BreadthFirstSearch_Reset(&GUI.bfs, root);
     Node* node;
     while (BreadthFirstSearch_Next(&GUI.bfs, &node)) {
         Stylesheet_ApplyStyleToNode(stylesheet, node, PSEUDO_NONE);
     }
-    return 1; // success
-}
 
-int NU_Internal_Apply_Stylesheet(Stylesheet* stylesheet)
-{
-    // Traverse tree using DFS
-    BreadthFirstSearch_Reset(&GUI.bfs, GUI.tree.root);
-    Node* node;
-    while (BreadthFirstSearch_Next(&GUI.bfs, &node)) {
-        Stylesheet_ApplyStyleToNode(stylesheet, node, PSEUDO_NONE);
-    }
+    // Create uncreated fonts
+    Stylesheet_CreateUncreatedFonts(stylesheet);
     return 1; // success
 }
 
@@ -313,5 +418,9 @@ int NU_Internal_Apply_Stylesheet_Parallel(Stylesheet* stylesheet, ThreadPool* th
         jobCount++;
     }
     ThreadPool_Wait(threadpool);
+
+    // Create fonts as needed
+    Stylesheet_CreateUncreatedFonts(stylesheet);
+
     return 1;
 }

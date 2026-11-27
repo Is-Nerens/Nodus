@@ -379,6 +379,8 @@ void NU_Generate_Text_Renderdata(
     if (string[0] == '\0') return;
     if (maxWidth <= 0.0f) maxWidth = 1e20f;
 
+
+
     // Init penX, penY
     int tempI = 0;
     float penX = x;
@@ -457,12 +459,12 @@ void NU_Generate_Text_Renderdata(
                 renderData->x = penX + glyph->bearingX;
                 renderData->y = penY - glyph->bearingY;
                 renderData->z = z;
-                renderData->w = (float)glyph->width;
-                renderData->h = (float)glyph->height;
+                renderData->w = glyph->width;
+                renderData->h = glyph->height;
                 renderData->u0 = glyph->u * font->atlas.invWidth;
                 renderData->v0 = glyph->v * font->atlas.invHeight;
-                renderData->u1 = (glyph->u + glyph->width) * font->atlas.invWidth;
-                renderData->v1 = (glyph->v + glyph->height) * font->atlas.invHeight;
+                renderData->u1 = (glyph->u + glyph->width * font->dpiScale) * font->atlas.invWidth;
+                renderData->v1 = (glyph->v + glyph->height * font->dpiScale) * font->atlas.invHeight;
                 renderData->clipTop = (uint16)(clip->top);
                 renderData->clipBottom = (uint16)(clip->bottom);
                 renderData->clipLeft = (uint16)(clip->left);
@@ -480,12 +482,12 @@ void NU_Generate_Text_Renderdata(
                 renderData->x = penX + glyph->bearingX;
                 renderData->y = penY - glyph->bearingY;
                 renderData->z = z;
-                renderData->w = (float)glyph->width;
-                renderData->h = (float)glyph->height;
+                renderData->w = glyph->width;
+                renderData->h = glyph->height;
                 renderData->u0 = glyph->u * font->atlas.invWidth;
                 renderData->v0 = glyph->v * font->atlas.invHeight;
-                renderData->u1 = (glyph->u + glyph->width) * font->atlas.invWidth;
-                renderData->v1 = (glyph->v + glyph->height) * font->atlas.invHeight;
+                renderData->u1 = (glyph->u + glyph->width * font->dpiScale) * font->atlas.invWidth;
+                renderData->v1 = (glyph->v + glyph->height * font->dpiScale) * font->atlas.invHeight;
                 color.a = 255;
                 renderData->colourRGBA = PackColorIntoUint32(color);
                 renderData->textureIndex = 0;
@@ -586,12 +588,12 @@ void NU_Generate_LText_Renderdata(
             renderData->x = penX + glyph->bearingX;
             renderData->y = penY - glyph->bearingY;
             renderData->z = z;
-            renderData->w = (float)glyph->width;
-            renderData->h = (float)glyph->height;
+            renderData->w = glyph->width;
+            renderData->h = glyph->height;
             renderData->u0 = glyph->u * font->atlas.invWidth;
             renderData->v0 = glyph->v * font->atlas.invHeight;
-            renderData->u1 = (glyph->u + glyph->width) * font->atlas.invWidth;
-            renderData->v1 = (glyph->v + glyph->height) * font->atlas.invHeight;
+            renderData->u1 = (glyph->u + glyph->width * font->dpiScale) * font->atlas.invWidth;
+            renderData->v1 = (glyph->v + glyph->height * font->dpiScale) * font->atlas.invHeight;
             renderData->colourRGBA = PackColorIntoUint32(color);
 
             penX += glyph->advance;

@@ -142,6 +142,21 @@ void NU_Parse_Property(const enum NU_XML_TOKEN token, Node* currentNode, char* p
             if (stringEquals(ptext, "scroll")) {
                 currentNode->overrideStyleFlags |= PROPERTY_FLAG_VERTICAL_SCROLL;
                 currentNode->layoutFlags |= OVERFLOW_VERTICAL_SCROLL;
+                currentNode->layoutFlags &= ~(OVERFLOW_VERTICAL_SCROLL_OVERLAY | OVERFLOW_VERTICAL_HIDDEN);
+            }
+            else if (stringEquals(ptext, "scroll-overlay")) {
+                currentNode->overrideStyleFlags |= PROPERTY_FLAG_VERTICAL_SCROLL;
+                currentNode->layoutFlags |= OVERFLOW_VERTICAL_SCROLL_OVERLAY;
+                currentNode->layoutFlags &= ~(OVERFLOW_VERTICAL_SCROLL | OVERFLOW_VERTICAL_HIDDEN);
+            }
+            else if (stringEquals(ptext, "hidden")) {
+                currentNode->overrideStyleFlags |= PROPERTY_FLAG_VERTICAL_SCROLL;
+                currentNode->layoutFlags |= OVERFLOW_VERTICAL_HIDDEN;
+                currentNode->layoutFlags &= ~(OVERFLOW_VERTICAL_SCROLL | OVERFLOW_VERTICAL_SCROLL_OVERLAY);
+            }
+            else if (stringEquals(ptext, "visible")) {
+                currentNode->overrideStyleFlags |= PROPERTY_FLAG_VERTICAL_SCROLL;
+                currentNode->layoutFlags &= ~(OVERFLOW_VERTICAL_SCROLL | OVERFLOW_VERTICAL_SCROLL_OVERLAY | OVERFLOW_VERTICAL_HIDDEN);
             }
             break;
 
@@ -149,6 +164,21 @@ void NU_Parse_Property(const enum NU_XML_TOKEN token, Node* currentNode, char* p
             if (stringEquals(ptext, "scroll")) {
                 currentNode->overrideStyleFlags |= PROPERTY_FLAG_HORIZONTAL_SCROLL;
                 currentNode->layoutFlags |= OVERFLOW_HORIZONTAL_SCROLL;
+                currentNode->layoutFlags &= ~(OVERFLOW_HORIZONTAL_SCROLL_OVERLAY | OVERFLOW_HORIZONTAL_HIDDEN);
+            }
+            else if (stringEquals(ptext, "scroll-overlay")) {
+                currentNode->overrideStyleFlags |= PROPERTY_FLAG_HORIZONTAL_SCROLL;
+                currentNode->layoutFlags |= OVERFLOW_HORIZONTAL_SCROLL_OVERLAY;
+                currentNode->layoutFlags &= ~(OVERFLOW_HORIZONTAL_SCROLL | OVERFLOW_HORIZONTAL_HIDDEN);
+            }
+            else if (stringEquals(ptext, "hidden")) {
+                currentNode->overrideStyleFlags |= PROPERTY_FLAG_HORIZONTAL_SCROLL;
+                currentNode->layoutFlags |= OVERFLOW_HORIZONTAL_HIDDEN;
+                currentNode->layoutFlags &= ~(OVERFLOW_HORIZONTAL_SCROLL | OVERFLOW_HORIZONTAL_SCROLL_OVERLAY);
+            }
+            else if (stringEquals(ptext, "visible")) {
+                currentNode->overrideStyleFlags |= PROPERTY_FLAG_HORIZONTAL_SCROLL;
+                currentNode->layoutFlags &= ~(OVERFLOW_HORIZONTAL_SCROLL | OVERFLOW_HORIZONTAL_SCROLL_OVERLAY | OVERFLOW_HORIZONTAL_HIDDEN);
             }
             break;
 
@@ -412,6 +442,15 @@ void NU_Parse_Property(const enum NU_XML_TOKEN token, Node* currentNode, char* p
                 currentNode->base.borderBottom = property_uint8;
                 currentNode->base.borderLeft = property_uint8;
                 currentNode->base.borderRight = property_uint8;
+                currentNode->base.borderHairlineFlags = 0;
+            }
+            else if (stringEquals(ptext, "hairline")) {
+                currentNode->overrideStyleFlags |= PROPERTY_FLAG_BORDER_TOP | PROPERTY_FLAG_BORDER_BOTTOM | PROPERTY_FLAG_BORDER_LEFT | PROPERTY_FLAG_BORDER_RIGHT;
+                currentNode->base.borderTop = 1;
+                currentNode->base.borderBottom = 1;
+                currentNode->base.borderLeft = 1;
+                currentNode->base.borderRight = 1;
+                currentNode->base.borderHairlineFlags |= (BORDER_TOP_HAIRLINE | BORDER_BOTTOM_HAIRLINE | BORDER_LEFT_HAIRLINE | BORDER_RIGHT_HAIRLINE);
             }
             break;
         }
@@ -420,6 +459,12 @@ void NU_Parse_Property(const enum NU_XML_TOKEN token, Node* currentNode, char* p
             if (CStringToUint8(&property_uint8, ptext)) {
                 currentNode->overrideStyleFlags |= PROPERTY_FLAG_BORDER_TOP;
                 currentNode->base.borderTop = property_uint8;
+                currentNode->base.borderHairlineFlags &= ~(BORDER_TOP_HAIRLINE);
+            }
+            else if (stringEquals(ptext, "hairline")) {
+                currentNode->overrideStyleFlags |= PROPERTY_FLAG_BORDER_TOP;
+                currentNode->base.borderTop = 1;
+                currentNode->base.borderHairlineFlags |= BORDER_TOP_HAIRLINE;
             }
             break;
         }
@@ -428,6 +473,12 @@ void NU_Parse_Property(const enum NU_XML_TOKEN token, Node* currentNode, char* p
             if (CStringToUint8(&property_uint8, ptext)) {
                 currentNode->overrideStyleFlags |= PROPERTY_FLAG_BORDER_BOTTOM;
                 currentNode->base.borderBottom = property_uint8;
+                currentNode->base.borderHairlineFlags &= ~(BORDER_BOTTOM_HAIRLINE);
+            }
+            else if (stringEquals(ptext, "hairline")) {
+                currentNode->overrideStyleFlags |= PROPERTY_FLAG_BORDER_BOTTOM;
+                currentNode->base.borderBottom = 1;
+                currentNode->base.borderHairlineFlags |= BORDER_BOTTOM_HAIRLINE;
             }
             break;
         }
@@ -436,6 +487,12 @@ void NU_Parse_Property(const enum NU_XML_TOKEN token, Node* currentNode, char* p
             if (CStringToUint8(&property_uint8, ptext)) {
                 currentNode->overrideStyleFlags |= PROPERTY_FLAG_BORDER_LEFT;
                 currentNode->base.borderLeft = property_uint8;
+                currentNode->base.borderHairlineFlags &= ~(BORDER_LEFT_HAIRLINE);
+            }
+            else if (stringEquals(ptext, "hairline")) {
+                currentNode->overrideStyleFlags |= PROPERTY_FLAG_BORDER_LEFT;
+                currentNode->base.borderLeft = 1;
+                currentNode->base.borderHairlineFlags |= BORDER_LEFT_HAIRLINE;
             }
             break;
         }
@@ -444,6 +501,12 @@ void NU_Parse_Property(const enum NU_XML_TOKEN token, Node* currentNode, char* p
             if (CStringToUint8(&property_uint8, ptext)) {
                 currentNode->overrideStyleFlags |= PROPERTY_FLAG_BORDER_RIGHT;
                 currentNode->base.borderRight = property_uint8;
+                currentNode->base.borderHairlineFlags &= ~(BORDER_RIGHT_HAIRLINE);
+            }
+            else if (stringEquals(ptext, "hairline")) {
+                currentNode->overrideStyleFlags |= PROPERTY_FLAG_BORDER_RIGHT;
+                currentNode->base.borderRight = 1;
+                currentNode->base.borderHairlineFlags |= BORDER_RIGHT_HAIRLINE;
             }
             break;
         }

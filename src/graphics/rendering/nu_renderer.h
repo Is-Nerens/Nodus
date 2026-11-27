@@ -116,10 +116,11 @@ void NU_DrawBorderRects(
     vkCmdSetViewport(cmd, 0, 1, &vp);
     vkCmdSetScissor(cmd, 0, 1, &sc);
 
-    // ---- Push constants: screen width / height ----
-    float push[2] = {
+    // Push consstants
+    float push[3] = {
         Swapchain_Width(&window->swapchain),
-        Swapchain_Height(&window->swapchain)
+        Swapchain_Height(&window->swapchain),
+        window->renderScale
     };
     vkCmdPushConstants(cmd, displayManager->pipelines.borderRectPipeline.layout, VK_SHADER_STAGE_VERTEX_BIT, 0, sizeof(push), push);
 
@@ -266,11 +267,12 @@ void NU_DrawImages(
     vkCmdSetScissor(cmd, 0, 1, &sc);
 
     // Push constants: screen W/H + image offset
-    float push[4] = {
+    float push[5] = {
         Swapchain_Width(&window->swapchain),
         Swapchain_Height(&window->swapchain),
         0.0f,
-        0.0f
+        0.0f,
+        window->renderScale
     };
     vkCmdPushConstants(cmd, pipeline.layout, VK_SHADER_STAGE_VERTEX_BIT, 0, sizeof(push), push);
 
@@ -339,11 +341,12 @@ void NU_DrawText(
     vkCmdSetScissor(cmd, 0, 1, &sc);
 
     // Push constants: screen W/H + text offset
-    float push[4] = {
+    float push[5] = {
         Swapchain_Width(&window->swapchain),
         Swapchain_Height(&window->swapchain),
         offsetX,
-        offsetY
+        offsetY,
+        window->renderScale
     };
     vkCmdPushConstants(cmd, pipeline.layout,VK_SHADER_STAGE_VERTEX_BIT, 0, sizeof(push), push);
 
@@ -410,11 +413,12 @@ void NU_DrawClippedText(
     vkCmdSetScissor(cmd, 0, 1, &sc);
 
     // Push constants: screen W/H + text offset
-    float push[4] = {
+    float push[5] = {
         Swapchain_Width(&window->swapchain),
         Swapchain_Height(&window->swapchain),
         offsetX,
-        offsetY
+        offsetY,
+        window->renderScale
     };
     vkCmdPushConstants(cmd, pipeline.layout, VK_SHADER_STAGE_VERTEX_BIT, 0, sizeof(push), push);
 

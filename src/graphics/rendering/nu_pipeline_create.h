@@ -117,7 +117,7 @@ int NU_CreateBorderRectPipeline(DisplayManager* dm, NuPipeline* pipeline, bool M
     bindings[1].binding   = 1;
     bindings[1].stride    = sizeof(BorderRectRenderData);
     bindings[1].inputRate = VK_VERTEX_INPUT_RATE_INSTANCE;
-    VkVertexInputAttributeDescription attrs[10] = {0};
+    VkVertexInputAttributeDescription attrs[11] = {0};
 
     attrs[0].location = 0;   // aQuad
     attrs[0].binding  = 0;
@@ -154,20 +154,25 @@ int NU_CreateBorderRectPipeline(DisplayManager* dm, NuPipeline* pipeline, bool M
     attrs[6].format   = VK_FORMAT_R32G32B32A32_SFLOAT;
     attrs[6].offset   = offsetof(BorderRectRenderData, borderTop);
 
-    attrs[7].location = 7;   // clipTop | clipBottom
+    attrs[7].location = 7;   // iBorderHairlineFlags
     attrs[7].binding  = 1;
     attrs[7].format   = VK_FORMAT_R32_UINT;
-    attrs[7].offset   = offsetof(BorderRectRenderData, clipTop);
+    attrs[7].offset   = offsetof(BorderRectRenderData, borderHairlineFlags);
 
-    attrs[8].location = 8;   // clipLeft | clipRight
+    attrs[8].location = 8;   // clipTop | clipBottom
     attrs[8].binding  = 1;
     attrs[8].format   = VK_FORMAT_R32_UINT;
-    attrs[8].offset   = offsetof(BorderRectRenderData, clipLeft);
+    attrs[8].offset   = offsetof(BorderRectRenderData, clipTop);
 
-    attrs[9].location = 9;   // 4 x uint8 radii
+    attrs[9].location = 9;   // clipLeft | clipRight
     attrs[9].binding  = 1;
     attrs[9].format   = VK_FORMAT_R32_UINT;
-    attrs[9].offset   = offsetof(BorderRectRenderData, clipRadiusTopLeft);
+    attrs[9].offset   = offsetof(BorderRectRenderData, clipLeft);
+
+    attrs[10].location = 10;   // 4 x uint8 radii
+    attrs[10].binding  = 1;
+    attrs[10].format   = VK_FORMAT_R32_UINT;
+    attrs[10].offset   = offsetof(BorderRectRenderData, clipRadiusTopLeft);
 
     VkPipelineVertexInputStateCreateInfo vis = {0};
     vis.sType                           = VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO;
@@ -242,7 +247,7 @@ int NU_CreateBorderRectPipeline(DisplayManager* dm, NuPipeline* pipeline, bool M
     VkPushConstantRange pcr = {0};
     pcr.stageFlags = VK_SHADER_STAGE_VERTEX_BIT;
     pcr.offset     = 0;
-    pcr.size       = sizeof(float) * 2;
+    pcr.size       = sizeof(float) * 3;
     VkPipelineLayoutCreateInfo plci = {0};
     plci.sType                  = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO;
     plci.setLayoutCount         = 0;
@@ -474,11 +479,11 @@ int NU_CreateImagePipeline(DisplayManager* displayManager, NuPipeline* pipeline,
         return 0;
     }
 
-    // ---- Pipeline layout: 1 set + push constant (4 floats) ----
+    // ---- Pipeline layout: 1 set + push constant (5 floats) ----
     VkPushConstantRange pcr = {0};
     pcr.stageFlags = VK_SHADER_STAGE_VERTEX_BIT;
     pcr.offset     = 0;
-    pcr.size       = sizeof(float) * 4;   // uScreenWidth, uScreenHeight, uOffsetX, uOffsetY
+    pcr.size       = sizeof(float) * 5;   // uScreenWidth, uScreenHeight, uOffsetX, uOffsetY, dpiScale
 
     VkPipelineLayoutCreateInfo plci = {0};
     plci.sType                  = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO;
@@ -715,7 +720,7 @@ int NU_CreateMonoTextPipeline(DisplayManager* displayManager, NuPipeline* pipeli
     VkPushConstantRange pcr = {0};
     pcr.stageFlags = VK_SHADER_STAGE_VERTEX_BIT;
     pcr.offset     = 0;
-    pcr.size       = sizeof(float) * 4;   // uScreenWidth, uScreenHeight, uOffsetX, uOffsetY
+    pcr.size       = sizeof(float) * 5;   // uScreenWidth, uScreenHeight, uOffsetX, uOffsetY, dpiScale
 
     VkPipelineLayoutCreateInfo plci = {0};
     plci.sType                  = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO;
@@ -974,7 +979,7 @@ int NU_CreateClippedMonoTextPipeline(DisplayManager* displayManager, NuPipeline*
     VkPushConstantRange pcr = {0};
     pcr.stageFlags = VK_SHADER_STAGE_VERTEX_BIT;
     pcr.offset     = 0;
-    pcr.size       = sizeof(float) * 4;   // uScreenWidth, uScreenHeight, uOffsetX, uOffsetY
+    pcr.size       = sizeof(float) * 5;   // uScreenWidth, uScreenHeight, uOffsetX, uOffsetY, dpiScale
 
     VkPipelineLayoutCreateInfo plci = {0};
     plci.sType                  = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO;
@@ -1216,7 +1221,7 @@ int NU_CreateSubpixelTextPipeline(DisplayManager* displayManager, NuPipeline* pi
     VkPushConstantRange pcr = {0};
     pcr.stageFlags = VK_SHADER_STAGE_VERTEX_BIT;
     pcr.offset     = 0;
-    pcr.size       = sizeof(float) * 4;   // uScreenWidth, uScreenHeight, uOffsetX, uOffsetY
+    pcr.size       = sizeof(float) * 5;   // uScreenWidth, uScreenHeight, uOffsetX, uOffsetY, dpiScale
 
     VkPipelineLayoutCreateInfo plci = {0};
     plci.sType                  = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO;
@@ -1472,7 +1477,7 @@ int NU_CreateClippedSubpixelTextPipeline(DisplayManager* displayManager, NuPipel
     VkPushConstantRange pcr = {0};
     pcr.stageFlags = VK_SHADER_STAGE_VERTEX_BIT;
     pcr.offset     = 0;
-    pcr.size       = sizeof(float) * 4;   // uScreenWidth, uScreenHeight, uOffsetX, uOffsetY
+    pcr.size       = sizeof(float) * 5;   // uScreenWidth, uScreenHeight, uOffsetX, uOffsetY, dpiScale
 
     VkPipelineLayoutCreateInfo plci = {0};
     plci.sType                  = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO;

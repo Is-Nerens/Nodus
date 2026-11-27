@@ -134,7 +134,8 @@ void NU_Mouse_Hover()
     if (!GUI.displayManager.hoveredWindowNode) return;
 
     // Get local mouse coords
-    float mouseX, mouseY; DisplayManager_GetLocalMouseCoords(&GUI.displayManager, &mouseX, &mouseY);
+    float mouseX, mouseY;
+    DisplayManager_GetLocalMouseCoords(&GUI.displayManager, &mouseX, &mouseY);
 
     // Create a traversal stack
     struct Array stack;
@@ -178,8 +179,8 @@ void NU_Mouse_Hover()
             }
 
             // Check for scroll hover
-            if ((child->layoutFlags & OVERFLOW_VERTICAL_SCROLL)) {
-                if (NODE_CONTENTS_OVERFLOW_V(child)) GUI.scroll_hovered_node = child;
+            if ((child->layoutFlags & (OVERFLOW_VERTICAL_SCROLL | OVERFLOW_VERTICAL_SCROLL_OVERLAY)) && NODE_CONTENTS_OVERFLOW_V(child)) {
+                GUI.scroll_hovered_node = child;
             }
             Array_Push(&stack, &child);
 

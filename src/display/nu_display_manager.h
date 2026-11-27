@@ -501,8 +501,8 @@ void DisplayManager_GetLocalMouseCoords(DisplayManager* displayManager, float* o
     int windowPtsX, windowPtsY;
     SDL_GetGlobalMouseState(&globalPtsX, &globalPtsY);
     SDL_GetWindowPosition(win->sdlWin, &windowPtsX, &windowPtsY);
-    *outX = (globalPtsX - windowPtsX) * win->renderScale;
-    *outY = (globalPtsY - windowPtsY) * win->renderScale;
+    *outX = globalPtsX - windowPtsX;
+    *outY = globalPtsY - windowPtsY;
 }
 
 void DisplayManager_SetHoveredWindow(DisplayManager* displayManager, SDL_Window* window)

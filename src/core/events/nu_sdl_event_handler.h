@@ -70,7 +70,7 @@ bool HandleEvent(SDL_Event* event)
             Node* windowNode = DisplayManager_GetWindowNodeWithSDLWindow(&GUI.displayManager, sdlWin);
             Window* window = DisplayManager_GetNodeWindow(&GUI.displayManager, windowNode);
             Window_UpdateRenderScaleAndDisplaySize(window);
-            Stylesheet_ApplyToBranch(&GUI.stylesheet, windowNode);
+            NU_Internal_Apply_Stylesheet(&GUI.stylesheet, windowNode);
             SetWindowRepaint(window);
             break;
         }
@@ -418,6 +418,8 @@ bool HandleEvent(SDL_Event* event)
             Node* node = GUI.scroll_hovered_node;
             if (node != NULL)
             {
+                Window* window = DisplayManager_GetNodeWindow(&GUI.displayManager, GUI.scroll_hovered_node);
+
                 NU_Mouse_Hover();
 
                 // Update scrollV
@@ -425,8 +427,9 @@ bool HandleEvent(SDL_Event* event)
                 NodePublicBase* n = &node->base;
                 float trackHeight = node->base.height - n->borderTop - n->borderBottom;
                 float usableTrackHeight = trackHeight - scrollbarStyle->trackPadTop - scrollbarStyle->trackPadBottom;
-                node->base.scrollV -= event->wheel.y * (usableTrackHeight / node->base.contentHeight) * 0.12f;
+                node->base.scrollV -= event->wheel.y * (usableTrackHeight / node->base.contentHeight) * 0.05f * window->renderScale;
                 node->base.scrollV = min(max(node->base.scrollV, 0.0f), 1.0f); // Clamp to range [0,1]
+
                 TriggerOnScrollEvent(node);
                 SetNodeWindowRepaint(node);
             }

@@ -15,6 +15,7 @@ layout(push_constant) uniform PushConstants {
     float uScreenHeight;
     float uOffsetX;
     float uOffsetY;
+    float dpiScale;
 } pc;
 
 vec4 unpackRGBA(uint c)
@@ -29,7 +30,10 @@ vec4 unpackRGBA(uint c)
 
 void main()
 {
-    vec2 worldPos = (iPos.xy + vec2(pc.uOffsetX, pc.uOffsetY)) + aQuad * iSize;
+    vec2 size = floor(iSize * pc.dpiScale);
+    vec2 pos = floor((iPos.xy + vec2(pc.uOffsetX, pc.uOffsetY)) * pc.dpiScale);
+
+    vec2 worldPos = pos.xy + aQuad * size;
     float ndc_x = (worldPos.x / pc.uScreenWidth) * 2.0 - 1.0;
     float ndc_y = (worldPos.y / pc.uScreenHeight) * 2.0 - 1.0;
 

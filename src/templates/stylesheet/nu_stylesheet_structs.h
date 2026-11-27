@@ -25,6 +25,7 @@ typedef struct StyleItem
     uint16 layoutFlags;
     uint8 gap, padTop, padBottom, padLeft, padRight;
     uint8 borderTop, borderBottom, borderLeft, borderRight;
+    uint8 borderHairlineFlags;
     uint8 borderRadiusTl, borderRadiusTr, borderRadiusBl, borderRadiusBr;
     uint8 backgroundR, backgroundG, backgroundB;
     uint8 borderR, borderG, borderB;
@@ -78,6 +79,7 @@ typedef struct Stylesheet
     Array variables;
     Array screenQueries;
     Array fonts;
+    Array fontJobs;
     LinearStringmap classIndexMap; // Maps class (str) -> item index
     LinearStringmap idIndexMap;    // Maps id    (str) -> item index
     LinearStringmap fontNameIndexMap;
@@ -90,3 +92,17 @@ typedef struct StyleTextRef
     uint32 srcIndex;
     uint32 len;
 } StyleTextRef;
+
+typedef struct Stylesheet_FontLoadJob
+{
+    Stylesheet* stylesheet;
+    int fontIdx;
+    float dpiScale;
+} Stylesheet_FontLoadJob;
+
+typedef struct Stylesheet_FontLoaderJobBatch
+{
+    Stylesheet_FontLoadJob* jobs;
+    int start;
+    int end;
+} Stylesheet_FontLoaderJobBatch;

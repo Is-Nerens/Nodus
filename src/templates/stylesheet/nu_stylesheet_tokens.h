@@ -1,7 +1,7 @@
 #pragma once
 
 #define STYLE_PROPERTY_FIRST STYLE_LAYOUT_DIRECTION_PROPERTY
-#define STYLE_PROPERTY_LAST  STYLE_SCROLL_THUMB_MIN_SIZE
+#define STYLE_PROPERTY_LAST  STYLE_SCROLL_THUMB_THICKNESS
 
 #define STYLE_TAG_SELECTOR_FIRST STYLE_WINDOW_SELECTOR
 #define STYLE_TAG_SELECTOR_LAST  STYLE_FRAME_SELECTOR
@@ -29,7 +29,7 @@ static const char* style_keywords[] = {
     "image-src", "image-repeat", "image-filter",
     "input-type",
     "font", "src", "size", "weight",
-    "scrollbar-overlay", "thumb-min-size",
+    "scrollbar-overlay", "thumb-min-length", "thumb-thickness",
     "window", "box", "button",
     "input", "canvas", "image",
     "table", "thead", "row",
@@ -91,7 +91,8 @@ typedef enum StylesheetToken
     STYLE_FONT_SIZE,
     STYLE_FONT_WEIGHT,
     STYLE_SCROLLBAR_OVERLAY,
-    STYLE_SCROLL_THUMB_MIN_SIZE,
+    STYLE_SCROLL_THUMB_MIN_LENGTH,
+    STYLE_SCROLL_THUMB_THICKNESS,
 
     // --- Tag selectors ---
     STYLE_WINDOW_SELECTOR,

@@ -186,6 +186,7 @@ typedef struct Node
     NodePublicBase base;           // Publicly readible to library user
     NodeSpecialUnion special;      // Node type-specific data
     uint64 overrideStyleFlags;     // Bitflags determine which style properties ignore the stylesheet
+    float32 inverseDpiScaleMinusOne;
     int classStyleIndex;
     int idStyleIndex;
     int clipIndex;
@@ -228,7 +229,7 @@ typedef struct ClipBounds
 
 typedef enum NodeOverlap
 {
-    NODE_OVERLAP_NONE,
+    NODE_OVERLAP_OUTSIDE,
     NODE_OVERLAP_PARTIAL,
     NODE_OVERLAP_INSIDE
 } NodeOverlap;
@@ -249,77 +250,68 @@ inline bool NodeStateDeleted(Node* node)
     return (node->stateFlags & STATE_FLAG_DELETED) != 0;
 }
 
-
-define BORDER_TOP_HAIRLINE    (1u << 0)
-#define BORDER_BOTTOM_HAIRLINE (1u << 1)
-#define BORDER_LEFT_HAIRLINE   (1u << 2)
-#define BORDER_RIGHT_HAIRLINE  (1u << 3)
-
-static inline float32 NODE_BORDER_TOP_LOGICAL(const Node* node, float32 invDpiMinusOne)
+static inline float32 NODE_BORDER_TOP(const Node* node)
 {
     float32 h = (float32)!!(node->base.borderHairlineFlags & BORDER_TOP_HAIRLINE);
-    return (float32)node->base.borderTop * (1.0f + h * invDpiMinusOne);
+    return (float32)node->base.borderTop * (1.0f + h * node->inverseDpiScaleMinusOne);
 }
 
-static inline float32 NODE_BORDER_BOTTOM_LOGICAL(const Node* node, float32 invDpiMinusOne)
+static inline float32 NODE_BORDER_BOTTOM(const Node* node)
 {
     float32 h = (float32)!!(node->base.borderHairlineFlags & BORDER_BOTTOM_HAIRLINE);
-    return (float32)node->base.borderBottom * (1.0f + h * invDpiMinusOne);
+    return (float32)node->base.borderBottom * (1.0f + h * node->inverseDpiScaleMinusOne);
 }
 
-static inline float32 NODE_BORDER_LEFT_LOGICAL(const Node* node, float32 invDpiMinusOne)
+static inline float32 NODE_BORDER_LEFT(const Node* node)
 {
     float32 h = (float32)!!(node->base.borderHairlineFlags & BORDER_LEFT_HAIRLINE);
-    return (float32)node->base.borderLeft * (1.0f + h * invDpiMinusOne);
+    return (float32)node->base.borderLeft * (1.0f + h * node->inverseDpiScaleMinusOne);
 }
 
-static inline float32 NODE_BORDER_RIGHT_LOGICAL(const Node* node, float32 invDpiMinusOne)
+static inline float32 NODE_BORDER_RIGHT(const Node* node)
 {
     float32 h = (float32)!!(node->base.borderHairlineFlags & BORDER_RIGHT_HAIRLINE);
-    return (float32)node->base.borderRight * (1.0f + h * invDpiMinusOne);
+    return (float32)node->base.borderRight * (1.0f + h * node->inverseDpiScaleMinusOne);
 }
 
-static inline float32 NODE_BORDER_LEFT_RIGHT_LOGICAL(const Node* node, float32 invDpiMinusOne)
+static inline float32 NODE_BORDER_LEFT_RIGHT(const Node* node)
 {
     uint32_t f = node->base.borderHairlineFlags;
     float32 l  = (float32)node->base.borderLeft;
     float32 r  = (float32)node->base.borderRight;
     float32 hl = (float32)!!(f & BORDER_LEFT_HAIRLINE);
     float32 hr = (float32)!!(f & BORDER_RIGHT_HAIRLINE);
-    return l + r + (l * hl + r * hr) * invDpiMinusOne;
+    return l + r + (l * hl + r * hr) * node->inverseDpiScaleMinusOne;
 }
 
-static inline float32 NODE_BORDER_TOP_BOTTOM_LOGICAL(const Node* node, float32 invDpiMinusOne)
+static inline float32 NODE_BORDER_TOP_BOTTOM(const Node* node)
 {
     uint32_t f = node->base.borderHairlineFlags;
     float32 t  = (float32)node->base.borderTop;
     float32 b  = (float32)node->base.borderBottom;
     float32 ht = (float32)!!(f & BORDER_TOP_HAIRLINE);
     float32 hb = (float32)!!(f & BORDER_BOTTOM_HAIRLINE);
-    return t + b + (t * ht + b * hb) * invDpiMinusOne;
+    return t + b + (t * ht + b * hb) * node->inverseDpiScaleMinusOne;
 }
 
 static inline float32 NODE_BORDER_PAD_WIDTH(const Node* node)
 {
-    return node->base.borderLeft + node->base.borderRight + node->base.padLeft + node->base.padRight;
+    return NODE_BORDER_LEFT_RIGHT(node) + node->base.padLeft + node->base.padRight;
 }
 
 static inline float32 NODE_BORDER_PAD_HEIGHT(const Node* node)
 {
-    return node->base.borderTop + node->base.borderBottom
-         + node->base.padTop + node->base.padBottom;
+    return NODE_BORDER_TOP_BOTTOM(node) + node->base.padTop + node->base.padBottom;
 }
 
 static inline float32 NODE_INNER_WIDTH(const Node* node)
 {
-    return node->base.width - (node->base.borderLeft + node->base.borderRight
-         + node->base.padLeft + node->base.padRight);
+    return node->base.width - (NODE_BORDER_LEFT_RIGHT(node) + node->base.padLeft + node->base.padRight);
 }
 
 static inline float32 NODE_INNER_HEIGHT(const Node* node)
 {
-    return node->base.height - (node->base.borderTop + node->base.borderBottom
-         + node->base.padTop + node->base.padBottom);
+    return node->base.height - (NODE_BORDER_TOP_BOTTOM(node) + node->base.padTop + node->base.padBottom);
 }
 
 static inline bool NODE_HAS_TEXT_CONTENT(const Node* node)
@@ -338,6 +330,21 @@ static inline bool NODE_CONTENTS_OVERFLOW_V(const Node* node)
     return node->base.contentHeight > NODE_INNER_WIDTH(node);
 }
 
+static inline bool NODE_CONTENTS_OVERFLOW_H(const Node* node)
+{
+    return node->base.contentWidth > NODE_INNER_WIDTH(node);
+}
+
+static inline bool NODE_V_OVERFLOW_CLIPPING_ENABLED(const Node* node)
+{
+    return (node->layoutFlags & (OVERFLOW_VERTICAL_SCROLL | OVERFLOW_VERTICAL_SCROLL_OVERLAY | OVERFLOW_VERTICAL_HIDDEN)) != 0;
+}
+
+static inline bool NODE_H_OVERFLOW_CLIPPING_ENABLED(const Node* node)
+{
+    return (node->layoutFlags & (OVERFLOW_HORIZONTAL_SCROLL | OVERFLOW_HORIZONTAL_SCROLL_OVERLAY | OVERFLOW_HORIZONTAL_HIDDEN)) != 0;
+}
+
 void ApplyNodeDefaults(Node* node, Node* parent, uint8 type, uint16 layer)
 {
     // Zero init
@@ -354,6 +361,7 @@ void ApplyNodeDefaults(Node* node, Node* parent, uint8 type, uint16 layer)
     node->base.maxWidth = node->base.maxHeight = UINT16_MAX;
     node->base.backgroundR = node->base.backgroundG = node->base.backgroundB = 50;
     node->base.borderR = node->base.borderG = node->base.borderB = 100;
+    node->inverseDpiScaleMinusOne = 0.0f;
     node->horizontalTextAlignment = 0;
     node->verticalTextAlignment = 1;
     node->widgetID = -1;

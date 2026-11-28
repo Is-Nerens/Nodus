@@ -1,6 +1,39 @@
 #pragma once
 
-static bool NU_MouseIsOverNode(Node* node, float mouseX, float mouseY)
+static bool PointInRoundedRect(
+    float px, float py,
+    float x, float y, float w, float h,
+    float rTL, float rTR, float rBL, float rBR)
+{
+    // Bounding box
+    if (px < x || px > x + w || py < y || py > y + h) return false;
+
+    // Corner anchors (floored to match the shader's pixel snapping)
+    float tlx = floorf(x + rTL),     tly = floorf(y + rTL);
+    float trx = floorf(x + w - rTR), try_ = floorf(y + rTR);
+    float blx = floorf(x + rBL),     bly = floorf(y + h - rBL);
+    float brx = floorf(x + w - rBR), bry = floorf(y + h - rBR);
+
+    if (px < tlx && py < tly) {
+        float dx = px - tlx, dy = py - tly;
+        if (dx*dx + dy*dy > rTL*rTL) return false;
+    }
+    if (px > trx && py < try_) {
+        float dx = px - trx, dy = py - try_;
+        if (dx*dx + dy*dy > rTR*rTR) return false;
+    }
+    if (px < blx && py > bly) {
+        float dx = px - blx, dy = py - bly;
+        if (dx*dx + dy*dy > rBL*rBL) return false;
+    }
+    if (px > brx && py > bry) {
+        float dx = px - brx, dy = py - bry;
+        if (dx*dx + dy*dy > rBR*rBR) return false;
+    }
+    return true;
+}
+
+static bool MouseIsOverNode(Node* node, float mouseX, float mouseY)
 {
     // get clipping info
     float left_wall = node->base.x;
@@ -34,96 +67,43 @@ static bool NU_MouseIsOverNode(Node* node, float mouseX, float mouseY)
     if (top_radii_sum    > node->base.width )  { float scale = node->base.width  / top_radii_sum;    borderRadiusTl *= scale; borderRadiusTr *= scale; }
     if (bottom_radii_sum > node->base.width )  { float scale = node->base.width  / bottom_radii_sum; borderRadiusBl *= scale; borderRadiusBr *= scale; }
 
-    // rounded border anchors
-    vec2 tl_a = { floorf(node->base.x + borderRadiusTl),                    floorf(node->base.y + borderRadiusTl) };
-    vec2 tr_a = { floorf(node->base.x + node->base.width - borderRadiusTr), floorf(node->base.y + borderRadiusTr) };
-    vec2 bl_a = { floorf(node->base.x + borderRadiusBl),                    floorf(node->base.y + node->base.height - borderRadiusBl) };
-    vec2 br_a = { floorf(node->base.x + node->base.width - borderRadiusBr), floorf(node->base.y + node->base.height - borderRadiusBr) };
-
-    // ensure mouse is not in top left rounded deadzone
-    if (mouseX < tl_a.x && mouseY < tl_a.y) {
-        float dx = mouseX - tl_a.x;
-        float dy = mouseY - tl_a.y;
-        float dist2 = dx * dx + dy * dy;
-        if (dist2 > borderRadiusTl * borderRadiusTl) return false;
-    }
-
-    // ensure mouse is not in top right rounded deadzone
-    if (mouseX > tr_a.x && mouseY < tr_a.y) {
-        float dx = mouseX - tr_a.x;
-        float dy = mouseY - tr_a.y;
-        float dist2 = dx * dx + dy * dy;
-        if (dist2 > borderRadiusTr * borderRadiusTr) return false;
-    }
-
-    // ensure mouse is not in bottom left rounded deadzone
-    if (mouseX < bl_a.x && mouseY > bl_a.y) {
-        float dx = mouseX - bl_a.x;
-        float dy = mouseY - bl_a.y;
-        float dist2 = dx * dx + dy * dy;
-        if (dist2 > borderRadiusBl * borderRadiusBl) return false;
-    }
-
-    // ensure mouse is not in bottom right rounded deadzone
-    if (mouseX > br_a.x && mouseY > br_a.y) {
-        float dx = mouseX - br_a.x;
-        float dy = mouseY - br_a.y;
-        float dist2 = dx * dx + dy * dy;
-        if (dist2 > borderRadiusBr * borderRadiusBr) return false;
-    }
-
-    return true;
+    // rounded corner test on the unclipped rect
+    return PointInRoundedRect(
+        mouseX, mouseY,
+        node->base.x, node->base.y, node->base.width, node->base.height,
+        borderRadiusTl, borderRadiusTr, borderRadiusBl, borderRadiusBr);
 }
 
 static bool NU_Mouse_Over_Node_V_Scrollbar(
     Node* node, Stylesheet_Scrollbar_Style* scrollbarStyle,
-    float mouseX, float mouseY, float* grabOffsetOut
-)
+    float mouseX, float mouseY, float* grabOffsetOut)
 {
-    NodePublicBase* n = &node->base;
+    ComputedScrollbarInfo info;
+    COMPUTE_V_SCROLLBAR_INFO(scrollbarStyle, node, &info);
 
-    // --------------------------------------
-    // --- Compute constrained dimensions ---
-    // --------------------------------------
-    float thumbWidth = (float)scrollbarStyle->width - (float)scrollbarStyle->trackPadLeft - (float)scrollbarStyle->trackPadRight;
+    bool hit = PointInRoundedRect(
+        mouseX, mouseY,
+        info.thumbX, info.thumbY, info.thumbW, info.thumbH,
+        info.thumbRadiusTL, info.thumbRadiusTR, info.thumbRadiusBL, info.thumbRadiusBR);
 
-    // Constrain thumb width by thumb border
-    if (thumbWidth < scrollbarStyle->thumbBorderLeft + scrollbarStyle->thumbBorderRight) {
-        thumbWidth = scrollbarStyle->thumbBorderLeft + scrollbarStyle->thumbBorderRight;
-    }
+    if (hit && grabOffsetOut) *grabOffsetOut = mouseY - info.thumbY;
+    return hit;
+}
 
-    // Ensure absolute minimum thumb width of 2px
-    if (thumbWidth < 2) thumbWidth = 2;
+static bool NU_Mouse_Over_Node_H_Scrollbar(
+    Node* node, Stylesheet_Scrollbar_Style* scrollbarStyle,
+    float mouseX, float mouseY, float* grabOffsetOut)
+{
+    ComputedScrollbarInfo info;
+    COMPUTE_H_SCROLLBAR_INFO(scrollbarStyle, node, &info);
 
-    // Compute thumb-constrained track width
-    float trackWidth = thumbWidth + (float)scrollbarStyle->trackPadLeft + (float)scrollbarStyle->trackPadRight;
+    bool hit = PointInRoundedRect(
+        mouseX, mouseY,
+        info.thumbX, info.thumbY, info.thumbW, info.thumbH,
+        info.thumbRadiusTL, info.thumbRadiusTR, info.thumbRadiusBL, info.thumbRadiusBR);
 
-    // Compute track height
-    float trackHeight = node->base.height - n->borderTop - n->borderBottom;
-    float usableTrackHeight = trackHeight - scrollbarStyle->trackPadTop - scrollbarStyle->trackPadBottom;
-
-    // Compute track pos
-    float trackX = node->base.x + node->base.width - n->borderRight - trackWidth;
-    float trackY = node->base.y + n->borderTop;
-
-    // Compute scroll transform values
-    float scrollContentHeight = node->base.contentHeight;
-    float scrollViewHeight = usableTrackHeight - n->padTop - n->padBottom;
-    float scrollScaleFactor = scrollViewHeight / scrollContentHeight;
-
-    // Compute thumb pos and constrained height
-    float thumbHeight = fmaxf(scrollViewHeight / node->base.contentHeight * usableTrackHeight, scrollbarStyle->thumbMinSize);
-    float scrollTravel = usableTrackHeight - thumbHeight;
-    float thumbY = trackY + scrollbarStyle->trackPadTop + node->base.scrollV * scrollTravel;
-    float thumbX = trackX + scrollbarStyle->trackPadLeft;
-
-    // Output grab offset
-    *grabOffsetOut = mouseY - thumbY;
-
-    // Determine result
-    bool withinX = mouseX >= thumbX && mouseX <= thumbX + thumbWidth;
-    bool withinY = mouseY >= thumbY && mouseY <= thumbY + thumbHeight;
-    return withinX && withinY;
+    if (hit && grabOffsetOut) *grabOffsetOut = mouseX - info.thumbX;
+    return hit;
 }
 
 void NU_Mouse_Hover()
@@ -144,7 +124,7 @@ void NU_Mouse_Hover()
     // Add absolute root nodes to stack
     for (uint32 i=0; i<GUI.displayManager.absoluteRootNodes.size; i++) {
         Node* absolute_node = *(Node**)Array_Get(&GUI.displayManager.absoluteRootNodes, i);
-        if (absolute_node->windowID == GUI.displayManager.hoveredWindowNode->windowID && NU_MouseIsOverNode(absolute_node, mouseX, mouseY)) {
+        if (absolute_node->windowID == GUI.displayManager.hoveredWindowNode->windowID && MouseIsOverNode(absolute_node, mouseX, mouseY)) {
             Array_Push(&stack, &absolute_node);
         }
     }
@@ -173,13 +153,15 @@ void NU_Mouse_Hover()
             if (NodeStateHidden(child) ||
                 child->layoutFlags & POSITION_ABSOLUTE ||
                 child->type == NU_TYPE_WINDOW ||
-                !NU_MouseIsOverNode(child, mouseX, mouseY))
+                !MouseIsOverNode(child, mouseX, mouseY))
             {
                 child = child->nextSibling; continue;
             }
 
             // Check for scroll hover
-            if ((child->layoutFlags & (OVERFLOW_VERTICAL_SCROLL | OVERFLOW_VERTICAL_SCROLL_OVERLAY)) && NODE_CONTENTS_OVERFLOW_V(child)) {
+            if ((NODE_CONTENTS_OVERFLOW_V(child) && (child->layoutFlags & (OVERFLOW_VERTICAL_SCROLL | OVERFLOW_VERTICAL_SCROLL_OVERLAY))) ||
+                (NODE_CONTENTS_OVERFLOW_H(child) && (child->layoutFlags & (OVERFLOW_HORIZONTAL_SCROLL | OVERFLOW_HORIZONTAL_SCROLL_OVERLAY))))
+            {
                 GUI.scroll_hovered_node = child;
             }
             Array_Push(&stack, &child);

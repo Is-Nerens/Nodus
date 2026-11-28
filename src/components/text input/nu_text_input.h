@@ -34,11 +34,7 @@ void InputText_ComputeCursorTextOffset_PlaceEnd(TextInput* text, Node* node, Fon
 {
     // Compute offsets
     float32 textWidth = NU_Calculate_Text_Unwrapped_Width(font, text->buffer);
-    float32 innerWidth = node->base.width
-        - node->base.borderLeft
-        - node->base.borderRight
-        - node->base.padLeft
-        - node->base.padRight;
+    float32 innerWidth = NODE_INNER_WIDTH(node);
     if (textWidth > innerWidth) text->textOffset = innerWidth - textWidth;
     else text->textOffset = 0.0f;
     text->cursorOffset = textWidth + text->textOffset;
@@ -371,7 +367,7 @@ int InputText_MoveCursorRightSpan(TextInput* text, Node* node, Font* font)
 
 void InputText_MousePlaceCursor(TextInput* text, Node* node, Font* font, float32 mouseX, bool doubleClick)
 {
-    float32 inputLeftX = node->base.x + node->base.padLeft + node->base.borderLeft;
+    float32 inputLeftX = node->base.x + node->base.padLeft + NODE_BORDER_LEFT(node);
     float32 mouseRelX = mouseX - inputLeftX - text->textOffset;
 
     uint32 cursorBytes = NU_Calculate_Unwrapped_Text_Cursorbytes(font, text->buffer, mouseRelX);

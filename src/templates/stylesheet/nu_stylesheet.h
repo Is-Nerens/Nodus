@@ -113,10 +113,9 @@ void Stylesheet_Init(Stylesheet* ss)
 
     // Set default scrollbar styles
     memset(&ss->scrollbarStyle, 0, sizeof(Stylesheet_Scrollbar_Style)); // zero base
-    ss->scrollbarStyle.width = 8;
-    ss->scrollbarStyle.height = 8;
+    ss->scrollbarStyle.thumbThickness = 8;
     ss->scrollbarStyle.overlay = false;
-    ss->scrollbarStyle.thumbMinSize = 4;
+    ss->scrollbarStyle.thumbMinLength = 4;
     ss->scrollbarStyle.thumbBackgroundR = 210;
     ss->scrollbarStyle.thumbBackgroundG = 210;
     ss->scrollbarStyle.thumbBackgroundB = 210;

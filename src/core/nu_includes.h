@@ -79,6 +79,7 @@ struct NU_GUI GUI;
 #include <components/canvas/nu_canvas.h>
 #include <components/text input/nu_text_input.h>
 #include <templates/xml/nu_xml.h>
+#include <core/nu_scrollbar_calculations.h>
 #include <core/nu_layout.h>
 #include <core/nu_draw.h>
 #include <core/events/nu_events.h>

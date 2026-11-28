@@ -9,7 +9,7 @@
 #define STYLE_SHOULD_APPLY_TO_NODE(mask) (propertiesToApplyFlags & (mask))
 
 // This should be optimised (branchless)
-static void Stylesheet_ApplyStyleItemToNode(StyleItem* item, Node* node, float dpiScale)
+static void Stylesheet_ApplyStyleItemToNode(StyleItem* item, Node* node)
 {
     // Bitflags of properties that should apply
     uint64_t propertiesToApplyFlags = item->propertyFlags & ~node->overrideStyleFlags;
@@ -161,7 +161,7 @@ void Stylesheet_ApplyVariations(Stylesheet* ss, StyleItem* item, Node* node, int
             item = Array_Get(&ss->items, item->nextVariationIndex);
         }
         if (applies && item->screenQueryIndex == i) {
-            Stylesheet_ApplyStyleItemToNode(item, node, dpiScale);
+            Stylesheet_ApplyStyleItemToNode(item, node);
         }
     }
 }
@@ -221,45 +221,45 @@ void Stylesheet_ApplyStyleToNode(Stylesheet* ss, Node* node, StylePseudoClass ps
     }
 
     // Apply style items in order
-    Stylesheet_ApplyStyleItemToNode(defaultItem, node, dpiScale);
+    Stylesheet_ApplyStyleItemToNode(defaultItem, node);
     //Stylesheet_ApplyVariations(ss, defaultItem, node, displayWidthPx);
 
     if (tagItem)
     {
         // Base tag item
-        Stylesheet_ApplyStyleItemToNode(tagItem, node, dpiScale);
+        Stylesheet_ApplyStyleItemToNode(tagItem, node);
         //Stylesheet_ApplyVariations(ss, tagItem, node, displayWidthPx);
     }
 
     if (classItem)
     {
         // Base class item
-        Stylesheet_ApplyStyleItemToNode(classItem, node, dpiScale);
+        Stylesheet_ApplyStyleItemToNode(classItem, node);
         //Stylesheet_ApplyVariations(ss, classItem, node, displayWidthPx);
     }
 
     if (idItem)
     {
         // Base id item
-        Stylesheet_ApplyStyleItemToNode(idItem, node, dpiScale);
+        Stylesheet_ApplyStyleItemToNode(idItem, node);
         //Stylesheet_ApplyVariations(ss, idItem, node, displayWidthPx);
     }
 
     // Pseudo tag item
     if (tagPseudoItem) {
-        Stylesheet_ApplyStyleItemToNode(tagPseudoItem, node, dpiScale);
+        Stylesheet_ApplyStyleItemToNode(tagPseudoItem, node);
         //Stylesheet_ApplyVariations(ss, tagPseudoItem, node, displayWidthPx);
     }
 
     // Pseudo class item
     if (classPseudoItem) {
-        Stylesheet_ApplyStyleItemToNode(classPseudoItem, node, dpiScale);
+        Stylesheet_ApplyStyleItemToNode(classPseudoItem, node);
         //Stylesheet_ApplyVariations(ss, classPseudoItem, node, displayWidthPx);
     }
 
     // Pseudo id item
     if (idPseudoItem) {
-        Stylesheet_ApplyStyleItemToNode(idPseudoItem, node, dpiScale);
+        Stylesheet_ApplyStyleItemToNode(idPseudoItem, node);
         //Stylesheet_ApplyVariations(ss, idPseudoItem, node, displayWidthPx);
     }
 

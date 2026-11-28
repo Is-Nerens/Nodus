@@ -168,8 +168,6 @@ static SDL_AppResult SDLCALL NU_Internal_Init(void **appstate, int argc, char *a
 
     if (!NU_Internal_Apply_Stylesheet(&GUI.stylesheet, GUI.tree.root)) return SDL_APP_FAILURE;
 
-    printf("node size: %lu\n", sizeof(Node));
-
     // Initial layout calculation
     NU_Layout();
 

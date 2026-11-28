@@ -61,6 +61,7 @@ struct NU_GUI
     Node* scroll_hovered_node;
     Node* scroll_mouse_down_node;
     float v_scroll_thumb_grab_offset;
+    float h_scroll_thumb_grab_offset;
 
     // Application state
     bool running;

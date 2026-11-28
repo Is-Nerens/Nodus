@@ -59,9 +59,8 @@ typedef struct StylesheetScreenQuery
 typedef struct Stylesheet_Scrollbar_Style
 {
     bool overlay;
-    uint8 width;
-    uint8 height;
-    uint8 thumbMinSize;
+    uint8 thumbMinLength;
+    uint8 thumbThickness;
     uint8 thumbBorderTop, thumbBorderBottom, thumbBorderLeft, thumbBorderRight;
     uint8 thumbBorderRadiusTl, thumbBorderRadiusTr, thumbBorderRadiusBl, thumbBorderRadiusBr;
     uint8 thumbBackgroundR, thumbBackgroundG, thumbBackgroundB;

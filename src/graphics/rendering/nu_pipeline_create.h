@@ -117,7 +117,7 @@ int NU_CreateBorderRectPipeline(DisplayManager* dm, NuPipeline* pipeline, bool M
     bindings[1].binding   = 1;
     bindings[1].stride    = sizeof(BorderRectRenderData);
     bindings[1].inputRate = VK_VERTEX_INPUT_RATE_INSTANCE;
-    VkVertexInputAttributeDescription attrs[11] = {0};
+    VkVertexInputAttributeDescription attrs[10] = {0};
 
     attrs[0].location = 0;   // aQuad
     attrs[0].binding  = 0;
@@ -154,25 +154,20 @@ int NU_CreateBorderRectPipeline(DisplayManager* dm, NuPipeline* pipeline, bool M
     attrs[6].format   = VK_FORMAT_R32G32B32A32_SFLOAT;
     attrs[6].offset   = offsetof(BorderRectRenderData, borderTop);
 
-    attrs[7].location = 7;   // iBorderHairlineFlags
+    attrs[7].location = 7;   // clipTop | clipBottom
     attrs[7].binding  = 1;
     attrs[7].format   = VK_FORMAT_R32_UINT;
-    attrs[7].offset   = offsetof(BorderRectRenderData, borderHairlineFlags);
+    attrs[7].offset   = offsetof(BorderRectRenderData, clipTop);
 
-    attrs[8].location = 8;   // clipTop | clipBottom
+    attrs[8].location = 8;   // clipLeft | clipRight
     attrs[8].binding  = 1;
     attrs[8].format   = VK_FORMAT_R32_UINT;
-    attrs[8].offset   = offsetof(BorderRectRenderData, clipTop);
+    attrs[8].offset   = offsetof(BorderRectRenderData, clipLeft);
 
-    attrs[9].location = 9;   // clipLeft | clipRight
+    attrs[9].location = 9;   // 4 x uint8 radii
     attrs[9].binding  = 1;
     attrs[9].format   = VK_FORMAT_R32_UINT;
-    attrs[9].offset   = offsetof(BorderRectRenderData, clipLeft);
-
-    attrs[10].location = 10;   // 4 x uint8 radii
-    attrs[10].binding  = 1;
-    attrs[10].format   = VK_FORMAT_R32_UINT;
-    attrs[10].offset   = offsetof(BorderRectRenderData, clipRadiusTopLeft);
+    attrs[9].offset   = offsetof(BorderRectRenderData, clipRadiusTopLeft);
 
     VkPipelineVertexInputStateCreateInfo vis = {0};
     vis.sType                           = VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO;

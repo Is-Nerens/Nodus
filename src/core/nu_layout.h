@@ -1,15 +1,5 @@
 #pragma once
 
-static inline float SCROLLBAR_TRACK_WIDTH()
-{
-    float thumbWidth = (float)GUI.stylesheet.scrollbarStyle.width - (float)GUI.stylesheet.scrollbarStyle.trackPadLeft - (float)GUI.stylesheet.scrollbarStyle.trackPadRight;
-    if (thumbWidth < GUI.stylesheet.scrollbarStyle.thumbBorderLeft + GUI.stylesheet.scrollbarStyle.thumbBorderRight) {
-        thumbWidth = GUI.stylesheet.scrollbarStyle.thumbBorderLeft + GUI.stylesheet.scrollbarStyle.thumbBorderRight;
-    }
-    if (thumbWidth < 2) thumbWidth = 2;
-    return thumbWidth + (float)GUI.stylesheet.scrollbarStyle.trackPadLeft + (float)GUI.stylesheet.scrollbarStyle.trackPadRight;
-}
-
 static void NU_ApplyMinMaxWidthConstraint(Node* node)
 {
     // Enforce max >= width >= min
@@ -59,6 +49,21 @@ static void NU_Prepass(BreadthFirstSearch* bfs, Array* scrollAutoNodes)
         node->base.contentWidth = 0.0f;
         node->base.contentHeight = 0.0f;
 
+        // If node is window set content width / height equal to window dimensions AND get the inverseDpiScale
+        if (node->type == NU_TYPE_WINDOW) {
+            int winWidth, winHeight;
+            Window* window = DisplayManager_GetNodeWindow(&GUI.displayManager, node);
+            SDL_Window* sdlWin = window->sdlWin;
+            SDL_GetWindowSize(sdlWin, &winWidth, &winHeight);
+            node->base.contentWidth = winWidth;
+            node->base.contentHeight = winHeight;
+            node->inverseDpiScaleMinusOne = (1.0f / window->renderScale) - 1.0f;
+        }
+        // Inherit inverseDpiScale from parent
+        else {
+            node->inverseDpiScaleMinusOne = node->parent->inverseDpiScaleMinusOne;
+        }
+
         // Compute border + pad width / height
         float borderPadWidth = NODE_BORDER_PAD_WIDTH(node);
         float borderPadHeight = NODE_BORDER_PAD_HEIGHT(node);
@@ -66,15 +71,11 @@ static void NU_Prepass(BreadthFirstSearch* bfs, Array* scrollAutoNodes)
         // Compute content width / height for special node types
         if (node->type == NU_TYPE_IMAGE)
         {
-            // Get inverse dpi scale
-            Window* window = DisplayManager_GetNodeWindow(&GUI.displayManager, node);
-            double inverseDpiScale = 1.0f / window->renderScale;
-
             // Get image dimensions
             uint16 wPx, hPx;
             ImageResourceManager_GetImageSize(&GUI.imageResourceManager, node->special.image.imageHandle, &wPx, &hPx);
-            float wFl = (float)(wPx) * inverseDpiScale;
-            float hFl = (float)(hPx) * inverseDpiScale;
+            float wFl = (float)(wPx) * (node->inverseDpiScaleMinusOne + 1.0f);
+            float hFl = (float)(hPx) * (node->inverseDpiScaleMinusOne + 1.0f);
 
             const bool wIntrinsic = (node->special.image.widthDimType  == IMAGE_DIM_INTRINSIC);
             const bool hIntrinsic = (node->special.image.heightDimType == IMAGE_DIM_INTRINSIC);
@@ -107,13 +108,6 @@ static void NU_Prepass(BreadthFirstSearch* bfs, Array* scrollAutoNodes)
             }
             node->base.contentWidth  = contentW;
             node->base.contentHeight = contentH;
-        }
-        else if (node->type == NU_TYPE_WINDOW) {
-            int winWidth, winHeight;
-            SDL_Window* window = DisplayManager_GetNodeSDLWindow(&GUI.displayManager, node);
-            SDL_GetWindowSize(window, &winWidth, &winHeight);
-            node->base.contentWidth = winWidth;
-            node->base.contentHeight = winHeight;
         }
         else if (NODE_HAS_TEXT_CONTENT(node)) {
             Font* font = Stylesheet_Get_Font(&GUI.stylesheet, node->fontIdx);
@@ -179,7 +173,7 @@ static void NU_PropagateChildWidthsToParents(ReverseBreadthFirstSearch* rbfs)
 
         // Vertical layout with children and overflow-v scroll -> reserve scrollbar width
         if (!is_layout_horizontal && visibleChildren > 0 && (node->layoutFlags & OVERFLOW_VERTICAL_SCROLL)) {
-            node->base.contentWidth += SCROLLBAR_TRACK_WIDTH();
+            node->base.contentWidth += V_SCROLLBAR_TRACK_WIDTH(&GUI.stylesheet.scrollbarStyle);
         }
 
         // Recalculate width to account for content width
@@ -652,7 +646,7 @@ static void NU_CalculateTableColumnWidths(BreadthFirstSearch* bfs, DepthFirstSea
         // -----------------------------------------------
         // --- Apply widest column widths to all cells ---
         // -----------------------------------------------
-        float tableInnerWidth = node->base.width - node->base.borderLeft - node->base.borderRight - node->base.padLeft - node->base.padRight;
+        float tableInnerWidth = NODE_INNER_WIDTH(node);
         tableInnerWidth -= !!(node->layoutFlags & OVERFLOW_VERTICAL_SCROLL) * scrollbarThickness;
         float remainingTableInnerWidth = tableInnerWidth;
         for (int k=0; k<columnWidthsCount; k++) { remainingTableInnerWidth -= columnWidths[k]; }
@@ -767,6 +761,19 @@ static void NU_CalculateTextHeights(BreadthFirstSearch* bfs)
 
 static void NU_PositionChildrenHorizontally(Node* node, float scrollbarThickness)
 {
+    float xScrollOffset = 0.0f;
+    if ((node->layoutFlags & (OVERFLOW_HORIZONTAL_SCROLL | OVERFLOW_HORIZONTAL_SCROLL_OVERLAY)) && NODE_CONTENTS_OVERFLOW_H(node))
+    {
+        float track_w = node->base.width - NODE_BORDER_LEFT_RIGHT(node);
+        float inner_width_w_pad = track_w - node->base.padLeft - node->base.padRight;
+        float inner_proportion_of_content_width = inner_width_w_pad / node->base.contentWidth;
+        float thumb_w = inner_proportion_of_content_width * track_w;
+        float content_scroll_range = node->base.contentWidth - inner_width_w_pad;
+        float thumb_scroll_range = track_w - thumb_w;
+        float scroll_factor = content_scroll_range / max(thumb_scroll_range, 1.0f);
+        xScrollOffset += (-node->base.scrollX * (track_w - thumb_w)) * scroll_factor;
+    }
+
     // layout dir -> top to bottom
     if (node->layoutFlags & LAYOUT_VERTICAL)
     {
@@ -778,17 +785,17 @@ static void NU_PositionChildrenHorizontally(Node* node, float scrollbarThickness
             }
 
             if (!(child->layoutFlags & POSITION_ABSOLUTE)) { // position relative
-                float remaning_width = (node->base.width - node->base.padLeft - node->base.padRight - node->base.borderLeft - node->base.borderRight) - child->base.width;
+                float remaning_width = NODE_INNER_WIDTH(node) - child->base.width;
                 float x_align_offset = remaning_width * 0.5f * (float)node->horizontalAlignment;
-                child->base.x = node->base.x + node->base.padLeft + node->base.borderLeft + x_align_offset;
+                child->base.x = node->base.x + node->base.padLeft + NODE_BORDER_LEFT(node) + x_align_offset + xScrollOffset;
             }
             else { // position absolute
-                child->base.x = node->base.x + node->base.padLeft + node->base.borderLeft;
+                child->base.x = node->base.x + node->base.padLeft + NODE_BORDER_LEFT(node);
                 if (child->base.left != INT16_MIN) {
-                    child->base.x = node->base.x + child->base.left + node->base.padLeft + node->base.borderLeft;
+                    child->base.x = node->base.x + child->base.left + node->base.padLeft + NODE_BORDER_LEFT(node);
                 }
                 else if (child->base.right != INT16_MIN) {
-                    float inner_width = node->base.width - node->base.padLeft - node->base.padRight - node->base.borderLeft - node->base.borderRight;
+                    float inner_width = node->base.width - node->base.padLeft - node->base.padRight - NODE_BORDER_LEFT_RIGHT(node);
                     child->base.x = node->base.x + inner_width - child->base.width - child->base.right;
                 }
             }
@@ -827,16 +834,16 @@ static void NU_PositionChildrenHorizontally(Node* node, float scrollbarThickness
 
             if (!(child->layoutFlags & POSITION_ABSOLUTE)) { // position relative
                 float x_align_offset = remainingWidth * 0.5f * (float)node->horizontalAlignment;
-                child->base.x += node->base.x + node->base.padLeft + node->base.borderLeft + cursorX + x_align_offset;
+                child->base.x += node->base.x + node->base.padLeft + NODE_BORDER_LEFT(node) + cursorX + x_align_offset + xScrollOffset;
                 cursorX += child->base.width + node->base.gap;
             }
             else { // position absolute
-                child->base.x = node->base.x + node->base.padLeft + node->base.borderLeft;
+                child->base.x = node->base.x + node->base.padLeft + NODE_BORDER_LEFT(node);
                 if (child->base.left != INT16_MIN) {
-                    child->base.x = node->base.x + child->base.left + node->base.padLeft + node->base.borderLeft;
+                    child->base.x = node->base.x + child->base.left + node->base.padLeft + NODE_BORDER_LEFT(node);
                 }
                 else if (child->base.right != INT16_MIN) {
-                    float inner_width = node->base.width - node->base.padLeft - node->base.padRight - node->base.borderLeft - node->base.borderRight;
+                    float inner_width = node->base.width - node->base.padLeft - node->base.padRight - NODE_BORDER_LEFT_RIGHT(node);
                     child->base.x = node->base.x + inner_width - child->base.width - child->base.right;
                 }
             }
@@ -849,21 +856,21 @@ static void NU_PositionChildrenHorizontally(Node* node, float scrollbarThickness
 
 static void NU_PositionChildrenVertically(Node* node, float scrollbarThickness)
 {
-    float y_scroll_offset = 0.0f;
+    float yScrollOffset = 0.0f;
     if ((node->layoutFlags & (OVERFLOW_VERTICAL_SCROLL | OVERFLOW_VERTICAL_SCROLL_OVERLAY)) && NODE_CONTENTS_OVERFLOW_V(node))
     {
-        float track_h = node->base.height - node->base.borderTop - node->base.borderBottom;
+        float track_h = node->base.height - NODE_BORDER_TOP_BOTTOM(node);
         float inner_height_w_pad = track_h - node->base.padTop - node->base.padBottom;
         float inner_proportion_of_content_height = inner_height_w_pad / node->base.contentHeight;
         float thumb_h = inner_proportion_of_content_height * track_h;
         float content_scroll_range = node->base.contentHeight - inner_height_w_pad;
         float thumb_scroll_range = track_h - thumb_h;
         float scroll_factor = content_scroll_range / max(thumb_scroll_range, 1.0f);
-        y_scroll_offset += (-node->base.scrollV * (track_h - thumb_h)) * scroll_factor;
+        yScrollOffset += (-node->base.scrollV * (track_h - thumb_h)) * scroll_factor;
 
         // undo effect of scroll offset for table header row
         if (node->firstChild->type == NU_TYPE_THEAD) {
-            node->firstChild->base.y -= y_scroll_offset;
+            node->firstChild->base.y -= yScrollOffset;
         }
     }
 
@@ -880,15 +887,15 @@ static void NU_PositionChildrenVertically(Node* node, float scrollbarThickness)
             if (!(child->layoutFlags & POSITION_ABSOLUTE)) { // position relative
                 float remaining_height = (NODE_INNER_HEIGHT(node)) - child->base.height;
                 float y_align_offset = remaining_height * 0.5f * (float)node->verticalAlignment;
-                child->base.y += node->base.y + node->base.padTop + node->base.borderTop + y_align_offset + y_scroll_offset;
+                child->base.y += node->base.y + node->base.padTop + NODE_BORDER_TOP(node) + y_align_offset + yScrollOffset;
             }
             else { // position absolute
-                child->base.y = node->base.y + node->base.padTop + node->base.borderTop;
+                child->base.y = node->base.y + node->base.padTop + NODE_BORDER_TOP(node);
                 if (child->base.top > 0.0f) {
-                    child->base.y = node->base.y + child->base.top + node->base.padTop + node->base.borderTop;
+                    child->base.y = node->base.y + child->base.top + node->base.padTop + NODE_BORDER_TOP(node);
                 }
                 else if (child->base.bottom > 0.0f) {
-                    float inner_height = node->base.height - node->base.padTop - node->base.padBottom - node->base.borderTop - node->base.borderBottom;
+                    float inner_height = node->base.height - node->base.padTop - node->base.padBottom - NODE_BORDER_TOP_BOTTOM(node);
                     child->base.y = node->base.y + inner_height - child->base.height - child->base.bottom;
                 }
             }
@@ -927,16 +934,16 @@ static void NU_PositionChildrenVertically(Node* node, float scrollbarThickness)
 
             if (!(child->layoutFlags & POSITION_ABSOLUTE)) { // position relative
                 float y_align_offset = remainingHeight * 0.5f * (float)node->verticalAlignment;
-                child->base.y += node->base.y + node->base.padTop + node->base.borderTop + cursorY + y_align_offset + y_scroll_offset;
+                child->base.y += node->base.y + node->base.padTop + NODE_BORDER_TOP(node) + cursorY + y_align_offset + yScrollOffset;
                 cursorY += child->base.height + node->base.gap;
             }
             else { // position abosolute
-                child->base.y = node->base.y + node->base.padTop + node->base.borderTop;
+                child->base.y = node->base.y + node->base.padTop + NODE_BORDER_TOP(node);
                 if (child->base.top >= 0.0f) {
-                    child->base.y = node->base.y + child->base.top + node->base.padTop + node->base.borderTop;
+                    child->base.y = node->base.y + child->base.top + node->base.padTop + NODE_BORDER_TOP(node);
                 }
                 else if (child->base.bottom >= 0.0f) {
-                    float inner_height = node->base.height - node->base.padTop - node->base.padBottom - node->base.borderTop - node->base.borderBottom;
+                    float inner_height = NODE_INNER_HEIGHT(node);
                     child->base.y = node->base.y + inner_height - child->base.height - child->base.bottom;
                 }
             }
@@ -979,7 +986,7 @@ void NU_Layout()
     NU_CalculatePositions(bfs, 0.0f);
 
     // Compute thumb-constrained track width
-    float trackWidth = SCROLLBAR_TRACK_WIDTH();
+    float trackWidth = V_SCROLLBAR_TRACK_WIDTH(&GUI.stylesheet.scrollbarStyle);
 
     // SECOND PASS -> RECOMPUTE OVERFLOWED SCROLL BRANCHES
     for (uint32 i=0; i<GUI.layoutScrollAutoNodes.size; i++)

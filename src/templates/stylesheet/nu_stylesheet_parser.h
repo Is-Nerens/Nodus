@@ -1396,14 +1396,9 @@ void Stylesheet_ParseScrollbarProperty(Stylesheet* ss, const enum StylesheetToke
     uint8 property;
     switch (token)
     {
-        case STYLE_WIDTH_PROPERTY:
-            if (CStringToUint8(&property, text)) ss->scrollbarStyle.width = property;
-            break;
-        case STYLE_HEIGHT_PROPERTY:
-            if (CStringToUint8(&property, text)) ss->scrollbarStyle.height = property;
-            break;
         case STYLE_SCROLLBAR_OVERLAY:
             if (stringEquals(text, "true")) ss->scrollbarStyle.overlay = true;
+            else if (stringEquals(text, "false")) ss->scrollbarStyle.overlay = false;
             break;
         default: break;
     }
@@ -1415,6 +1410,16 @@ void Stylesheet_ParseScrollThumbProperty(Stylesheet* ss, const enum StylesheetTo
     NuColor color;
     switch (token)
     {
+        case STYLE_SCROLL_THUMB_THICKNESS:
+            if (CStringToUint8(&property, text)) {
+                ss->scrollbarStyle.thumbThickness = property;
+            }
+            break;
+        case STYLE_SCROLL_THUMB_MIN_LENGTH:
+            if (CStringToUint8(&property, text)) {
+                ss->scrollbarStyle.thumbMinLength = property;
+            }
+            break;
         case STYLE_BACKGROUND_COLOUR_PROPERTY:
             if (Stylesheet_ParseHexcode(text, textLen, &color)) {
                 ss->scrollbarStyle.thumbBackgroundR = color.r;
@@ -1468,11 +1473,6 @@ void Stylesheet_ParseScrollThumbProperty(Stylesheet* ss, const enum StylesheetTo
             break;
         case STYLE_BORDER_BOTTOM_RIGHT_RADIUS_PROPERTY:
             CStringToUint8(&ss->scrollbarStyle.thumbBorderRadiusBr, text); // 0 if parse fails
-            break;
-        case STYLE_SCROLL_THUMB_MIN_SIZE:
-            if (CStringToUint8(&property, text)) {
-                ss->scrollbarStyle.thumbMinSize = property;
-            }
             break;
         default: // Invalid property (ignore)
             break;

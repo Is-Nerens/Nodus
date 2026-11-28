@@ -8,10 +8,9 @@ layout(location = 3) in uint iBgColor;
 layout(location = 4) in uint iBorderColor;
 layout(location = 5) in vec4 iRadius;
 layout(location = 6) in vec4 iBorder;
-layout(location = 7) in uint iBorderHairlineFlags;
-layout(location = 8) in uint iClipTopBottom;   // low 16 = top,  high 16 = bottom
-layout(location = 9) in uint iClipLeftRight;   // low 16 = left, high 16 = right
-layout(location = 10) in uint iClipRadii;      // bits 0-7=TL, 8-15=TR, 16-23=BL, 24-31=BR
+layout(location = 7) in uint iClipTopBottom;   // low 16 = top,  high 16 = bottom
+layout(location = 8) in uint iClipLeftRight;   // low 16 = left, high 16 = right
+layout(location = 9) in uint iClipRadii;       // bits 0-7=TL, 8-15=TR, 16-23=BL, 24-31=BR
 
 layout(location = 0) out vec2 vLocalPos;
 layout(location = 1) out vec2 vScreenPos;
@@ -50,20 +49,10 @@ void main()
 
     gl_Position = vec4(ndc_x, ndc_y, iPos.z, 1.0);
 
-    // Hairline bits to mask dpi scaling on select border sides
-    vec4 borderHairlineMask = vec4(
-        float((iBorderHairlineFlags >> 0u) & 1u),   // BORDER_TOP_HAIRLINE
-        float((iBorderHairlineFlags >> 3u) & 1u),   // BORDER_RIGHT_HAIRLINE
-        float((iBorderHairlineFlags >> 1u) & 1u),   // BORDER_BOTTOM_HAIRLINE
-        float((iBorderHairlineFlags >> 2u) & 1u)    // BORDER_LEFT_HAIRLINE
-    );
-    vec4 borderDpiScale = mix(vec4(pc.dpiScale), vec4(1.0), borderHairlineMask);
-
-
     vLocalPos    = aQuad * size;
     vSize        = size;
     vRadius      = iRadius * pc.dpiScale;
-    vBorder      = floor(iBorder * borderDpiScale);
+    vBorder      = floor(iBorder * pc.dpiScale);
     vBgColor     = unpackRGBA(iBgColor);
     vBorderColor = unpackRGBA(iBorderColor);
 

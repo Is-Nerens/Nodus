@@ -845,7 +845,7 @@ void NU_Draw()
                 if ((node->layoutFlags & OVERFLOW_VERTICAL_SCROLL)) {
                     Add_VScrollbarRenderData(
                         node,
-                        ComputeZ(node->layer + ABSOLUTE_Z_LAYER * NodeStatePosAbsolute(node), 1),
+                        ComputeZ(node->layer + SCROLL_OVERLAY_Z_LAYER + ABSOLUTE_Z_LAYER * NodeStatePosAbsolute(node), 1),
                         dpiScale,
                         true,
                         &GUI.stylesheet.scrollbarStyle,
@@ -867,7 +867,7 @@ void NU_Draw()
                 if ((node->layoutFlags & OVERFLOW_HORIZONTAL_SCROLL)) {
                     Add_HScrollbarRenderData(
                         node,
-                        ComputeZ(node->layer + ABSOLUTE_Z_LAYER * NodeStatePosAbsolute(node), 1),
+                        ComputeZ(node->layer + SCROLL_OVERLAY_Z_LAYER + ABSOLUTE_Z_LAYER * NodeStatePosAbsolute(node), 1),
                         dpiScale,
                         true,
                         &GUI.stylesheet.scrollbarStyle,
@@ -877,7 +877,7 @@ void NU_Draw()
                 else if ((node->layoutFlags & OVERFLOW_HORIZONTAL_SCROLL_OVERLAY)) {
                     Add_HScrollbarRenderData(
                         node,
-                        ComputeZ(node->layer + SCROLL_OVERLAY_Z_LAYER + ABSOLUTE_Z_LAYER * NodeStatePosAbsolute(node), 4),
+                        ComputeZ(node->layer + SCROLL_OVERLAY_Z_LAYER + SCROLL_OVERLAY_Z_LAYER + ABSOLUTE_Z_LAYER * NodeStatePosAbsolute(node), 4),
                         dpiScale,
                         false,
                         &GUI.stylesheet.scrollbarStyle,

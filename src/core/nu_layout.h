@@ -1,5 +1,6 @@
 #pragma once
 
+#include "nu_scrollbar_calculations.h"
 static void NU_ApplyMinMaxWidthConstraint(Node* node)
 {
     // Enforce max >= width >= min
@@ -216,8 +217,11 @@ static void NU_PropagateChildHeightsToParents(ReverseBreadthFirstSearch* rbfs)
 
         // Recalculate height to account for content height
         if (node->type != NU_TYPE_WINDOW) {
-            if (!(node->layoutFlags & (OVERFLOW_VERTICAL_SCROLL|OVERFLOW_VERTICAL_SCROLL_OVERLAY))) {
+            if (!(node->layoutFlags & (OVERFLOW_VERTICAL_SCROLL | OVERFLOW_VERTICAL_SCROLL_OVERLAY))) {
                 node->base.height = node->base.contentHeight + NODE_BORDER_PAD_HEIGHT(node);
+            }
+            if (NODE_CONTENTS_OVERFLOW_H(node) && (node->layoutFlags & (OVERFLOW_HORIZONTAL_SCROLL))) {
+                node->base.height += H_SCROLLBAR_TRACK_HEIGHT(&GUI.stylesheet.scrollbarStyle);
             }
             NU_ApplyMinMaxHeightConstraint(node);
         }
@@ -762,16 +766,8 @@ static void NU_CalculateTextHeights(BreadthFirstSearch* bfs)
 static void NU_PositionChildrenHorizontally(Node* node, float scrollbarThickness)
 {
     float xScrollOffset = 0.0f;
-    if ((node->layoutFlags & (OVERFLOW_HORIZONTAL_SCROLL | OVERFLOW_HORIZONTAL_SCROLL_OVERLAY)) && NODE_CONTENTS_OVERFLOW_H(node))
-    {
-        float track_w = node->base.width - NODE_BORDER_LEFT_RIGHT(node);
-        float inner_width_w_pad = track_w - node->base.padLeft - node->base.padRight;
-        float inner_proportion_of_content_width = inner_width_w_pad / node->base.contentWidth;
-        float thumb_w = inner_proportion_of_content_width * track_w;
-        float content_scroll_range = node->base.contentWidth - inner_width_w_pad;
-        float thumb_scroll_range = track_w - thumb_w;
-        float scroll_factor = content_scroll_range / max(thumb_scroll_range, 1.0f);
-        xScrollOffset += (-node->base.scrollX * (track_w - thumb_w)) * scroll_factor;
+    if ((node->layoutFlags & (OVERFLOW_HORIZONTAL_SCROLL | OVERFLOW_HORIZONTAL_SCROLL_OVERLAY)) && NODE_CONTENTS_OVERFLOW_H(node)) {
+        xScrollOffset = COMPUTE_SCROLL_X_OFFSET(node);
     }
 
     // layout dir -> top to bottom
@@ -857,16 +853,10 @@ static void NU_PositionChildrenHorizontally(Node* node, float scrollbarThickness
 static void NU_PositionChildrenVertically(Node* node, float scrollbarThickness)
 {
     float yScrollOffset = 0.0f;
+
     if ((node->layoutFlags & (OVERFLOW_VERTICAL_SCROLL | OVERFLOW_VERTICAL_SCROLL_OVERLAY)) && NODE_CONTENTS_OVERFLOW_V(node))
     {
-        float track_h = node->base.height - NODE_BORDER_TOP_BOTTOM(node);
-        float inner_height_w_pad = track_h - node->base.padTop - node->base.padBottom;
-        float inner_proportion_of_content_height = inner_height_w_pad / node->base.contentHeight;
-        float thumb_h = inner_proportion_of_content_height * track_h;
-        float content_scroll_range = node->base.contentHeight - inner_height_w_pad;
-        float thumb_scroll_range = track_h - thumb_h;
-        float scroll_factor = content_scroll_range / max(thumb_scroll_range, 1.0f);
-        yScrollOffset += (-node->base.scrollV * (track_h - thumb_h)) * scroll_factor;
+        yScrollOffset = COMPUTE_SCROLL_Y_OFFSET(&GUI.stylesheet.scrollbarStyle, node);
 
         // undo effect of scroll offset for table header row
         if (node->firstChild->type == NU_TYPE_THEAD) {

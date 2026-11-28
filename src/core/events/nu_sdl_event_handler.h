@@ -467,10 +467,10 @@ bool HandleEvent(SDL_Event* event)
 
                 // Update scrollX
                 if (canH && wheelX != 0.0f) {
-                    float trackWidth = n->width - NODE_BORDER_LEFT_RIGHT(node);
+                    float trackWidth = n->width - NODE_BORDER_LEFT_RIGHT(node) - COMPUTE_V_SCROLLBAR_RESERVE_WIDTH(scrollbarStyle, node);
                     float usableTrackWidth = trackWidth - (float)scrollbarStyle->trackPadLeft - (float)scrollbarStyle->trackPadRight;
                     n->scrollX += wheelX * (usableTrackWidth / n->contentWidth) * 0.05f * window->renderScale;
-                    n->scrollX = fminf(fmaxf(n->scrollX, 0.0f), 1.0f); // clamp to [0,1]
+                    n->scrollX = fminf(fmaxf(n->scrollX, 0.0f), 1.0f);
                 }
 
                 TriggerOnScrollEvent(node);

@@ -1,24 +1,96 @@
 #pragma once
 
-static inline float V_SCROLLBAR_TRACK_WIDTH(Stylesheet_Scrollbar_Style* scrollbarStyle)
+
+static inline float32 SCROLLBAR_TRACK_BORDER_TOP(Stylesheet_Scrollbar_Style* scrollbarStyle, const Node* node)
 {
-    float thumbWidth = (float)scrollbarStyle->thumbThickness;
-    if (thumbWidth < 2) thumbWidth = 2;
-    return thumbWidth + scrollbarStyle->trackPadLeft + scrollbarStyle->trackPadRight;
+    float32 h = (float32)!!(scrollbarStyle->trackBorderHairlineFlags & BORDER_TOP_HAIRLINE);
+    return (float32)scrollbarStyle->trackBorderTop * (1.0f + h * node->inverseDpiScaleMinusOne);
 }
 
-static inline float H_SCROLLBAR_TRACK_HEIGHT(Stylesheet_Scrollbar_Style* scrollbarStyle)
+static inline float32 SCROLLBAR_TRACK_BORDER_BOTTOM(Stylesheet_Scrollbar_Style* scrollbarStyle, const Node* node)
+{
+    float32 h = (float32)!!(scrollbarStyle->trackBorderHairlineFlags & BORDER_BOTTOM_HAIRLINE);
+    return (float32)scrollbarStyle->trackBorderBottom * (1.0f + h * node->inverseDpiScaleMinusOne);
+}
+
+static inline float32 SCROLLBAR_TRACK_BORDER_LEFT(Stylesheet_Scrollbar_Style* scrollbarStyle, const Node* node)
+{
+    float32 h = (float32)!!(scrollbarStyle->trackBorderHairlineFlags & BORDER_LEFT_HAIRLINE);
+    return (float32)scrollbarStyle->trackBorderLeft * (1.0f + h * node->inverseDpiScaleMinusOne);
+}
+
+static inline float32 SCROLLBAR_TRACK_BORDER_RIGHT(Stylesheet_Scrollbar_Style* scrollbarStyle, const Node* node)
+{
+    float32 h = (float32)!!(scrollbarStyle->trackBorderHairlineFlags & BORDER_RIGHT_HAIRLINE);
+    return (float32)scrollbarStyle->trackBorderRight * (1.0f + h * node->inverseDpiScaleMinusOne);
+}
+
+static inline float32 SCROLLBAR_THUMB_BORDER_TOP(Stylesheet_Scrollbar_Style* scrollbarStyle, const Node* node)
+{
+    float32 h = (float32)!!(scrollbarStyle->thumbBorderHairlineFlags & BORDER_TOP_HAIRLINE);
+    return (float32)scrollbarStyle->thumbBorderTop * (1.0f + h * node->inverseDpiScaleMinusOne);
+}
+
+static inline float32 SCROLLBAR_THUMB_BORDER_BOTTOM(Stylesheet_Scrollbar_Style* scrollbarStyle, const Node* node)
+{
+    float32 h = (float32)!!(scrollbarStyle->thumbBorderHairlineFlags & BORDER_BOTTOM_HAIRLINE);
+    return (float32)scrollbarStyle->thumbBorderBottom * (1.0f + h * node->inverseDpiScaleMinusOne);
+}
+
+static inline float32 SCROLLBAR_THUMB_BORDER_LEFT(Stylesheet_Scrollbar_Style* scrollbarStyle, const Node* node)
+{
+    float32 h = (float32)!!(scrollbarStyle->thumbBorderHairlineFlags & BORDER_LEFT_HAIRLINE);
+    return (float32)scrollbarStyle->thumbBorderLeft * (1.0f + h * node->inverseDpiScaleMinusOne);
+}
+
+static inline float32 SCROLLBAR_THUMB_BORDER_RIGHT(Stylesheet_Scrollbar_Style* scrollbarStyle, const Node* node)
+{
+    float32 h = (float32)!!(scrollbarStyle->thumbBorderHairlineFlags & BORDER_RIGHT_HAIRLINE);
+    return (float32)scrollbarStyle->thumbBorderRight * (1.0f + h * node->inverseDpiScaleMinusOne);
+}
+
+static inline float32 V_SCROLLBAR_THUMB_WIDTH(Stylesheet_Scrollbar_Style* scrollbarStyle, const Node* node)
+{
+    float32 thumbWidth = (float32)scrollbarStyle->thumbThickness;
+    float32 thumbBorderLeftRight = SCROLLBAR_THUMB_BORDER_LEFT(scrollbarStyle, node) + SCROLLBAR_THUMB_BORDER_RIGHT(scrollbarStyle, node);
+    if (thumbWidth < thumbBorderLeftRight) thumbWidth = thumbBorderLeftRight;
+    if (thumbWidth < 2) thumbWidth = 2;
+    return thumbWidth;
+}
+
+static inline float32 H_SCROLLBAR_THUMB_HEIGHT(Stylesheet_Scrollbar_Style* scrollbarStyle, const Node* node)
 {
     float thumbHeight = (float)scrollbarStyle->thumbThickness;
+    float thumbBorderTopBottom = SCROLLBAR_THUMB_BORDER_TOP(scrollbarStyle, node) + SCROLLBAR_THUMB_BORDER_BOTTOM(scrollbarStyle, node);
+    if (thumbHeight < thumbBorderTopBottom) thumbHeight = thumbBorderTopBottom;
     if (thumbHeight < 2) thumbHeight = 2;
-    return thumbHeight + scrollbarStyle->trackPadTop + scrollbarStyle->trackPadBottom;
+    return thumbHeight;
+}
+
+static inline float32 V_SCROLLBAR_TRACK_WIDTH(Stylesheet_Scrollbar_Style* scrollbarStyle, const Node* node)
+{
+    float32 thumbWidth = V_SCROLLBAR_THUMB_WIDTH(scrollbarStyle, node);
+    return thumbWidth + scrollbarStyle->trackPadLeft + scrollbarStyle->trackPadRight + SCROLLBAR_TRACK_BORDER_LEFT(scrollbarStyle, node) + SCROLLBAR_TRACK_BORDER_RIGHT(scrollbarStyle, node);
+}
+
+static inline float H_SCROLLBAR_TRACK_HEIGHT(Stylesheet_Scrollbar_Style* scrollbarStyle, const Node* node)
+{
+    float thumbHeight = H_SCROLLBAR_THUMB_HEIGHT(scrollbarStyle, node);
+    return thumbHeight + scrollbarStyle->trackPadTop + scrollbarStyle->trackPadBottom + SCROLLBAR_TRACK_BORDER_TOP(scrollbarStyle, node) + SCROLLBAR_TRACK_BORDER_BOTTOM(scrollbarStyle, node);
 }
 
 // Width reserved at the right edge by the vertical scrollbar (0 if inactive)
-static inline float COMPUTE_V_SCROLLBAR_RESERVE_WIDTH(Stylesheet_Scrollbar_Style* scrollbarStyle, const Node* node)
+static inline float V_SCROLLBAR_RESERVE_WIDTH(Stylesheet_Scrollbar_Style* scrollbarStyle, const Node* node)
 {
-    bool vScrollbarActive = (node->layoutFlags & (OVERFLOW_HORIZONTAL_SCROLL | OVERFLOW_HORIZONTAL_SCROLL_OVERLAY)) && NODE_CONTENTS_OVERFLOW_V(node);
-    return vScrollbarActive ? V_SCROLLBAR_TRACK_WIDTH(scrollbarStyle) : 0.0f;
+    bool vScrollbarActive = (node->layoutFlags & (OVERFLOW_VERTICAL_SCROLL)) && node->base.contentHeight > 0;
+    return vScrollbarActive ? V_SCROLLBAR_TRACK_WIDTH(scrollbarStyle, node) : 0.0f;
+}
+
+// Height reserved at the bottom edge by the horizontal scrollbar (0 if inactive)
+static inline float H_SCROLLBAR_RESERVE_HEIGHT(Stylesheet_Scrollbar_Style* scrollbarStyle, const Node* node)
+{
+    bool hScrollbarActive = (node->layoutFlags & (OVERFLOW_HORIZONTAL_SCROLL)) && node->base.contentWidth > 0;
+    return hScrollbarActive ? H_SCROLLBAR_TRACK_HEIGHT(scrollbarStyle, node) : 0.0f;
 }
 
 typedef struct ComputedScrollbarInfo {
@@ -36,14 +108,20 @@ void COMPUTE_V_SCROLLBAR_INFO(Stylesheet_Scrollbar_Style* scrollbarStyle, const 
 {
     const NodePublicBase* n = &node->base;
 
-    infoOut->thumbW = (float)scrollbarStyle->thumbThickness;
+    infoOut->thumbW = V_SCROLLBAR_THUMB_WIDTH(scrollbarStyle, node);
     if (infoOut->thumbW < 2) infoOut->thumbW = 2;
 
     // Compute thumb-constrained track width
     infoOut->trackW = infoOut->thumbW + (float)scrollbarStyle->trackPadLeft + (float)scrollbarStyle->trackPadRight;
 
+    // Space taken by the horizontal scrollbar (if present) at the bottom edge
+    float hScrollbarReserveHeight = 0.0f;
+    if (NODE_CONTENTS_OVERFLOW_H(node) && (node->layoutFlags & (OVERFLOW_VERTICAL_SCROLL | OVERFLOW_VERTICAL_SCROLL_OVERLAY))) {
+        hScrollbarReserveHeight = H_SCROLLBAR_TRACK_HEIGHT(scrollbarStyle, node);
+    }
+
     // Compute track height
-    infoOut->trackH = n->height - NODE_BORDER_TOP_BOTTOM(node);
+    infoOut->trackH = n->height - NODE_BORDER_TOP_BOTTOM(node) - hScrollbarReserveHeight;
     float usableTrackHeight = infoOut->trackH - scrollbarStyle->trackPadTop - scrollbarStyle->trackPadBottom;
 
     // Compute track pos
@@ -95,14 +173,16 @@ void COMPUTE_H_SCROLLBAR_INFO(Stylesheet_Scrollbar_Style* scrollbarStyle, const 
     const NodePublicBase* n = &node->base;
 
     // Thumb thickness is the cross-axis size, which is the height here
-    infoOut->thumbH = (float)scrollbarStyle->thumbThickness;
-    if (infoOut->thumbH < 2) infoOut->thumbH = 2;
+    infoOut->thumbH = H_SCROLLBAR_THUMB_HEIGHT(scrollbarStyle, node);
 
     // Thumb-constrained track height (thickness of the gutter)
     infoOut->trackH = infoOut->thumbH + (float)scrollbarStyle->trackPadTop + (float)scrollbarStyle->trackPadBottom;
 
     // Space taken by the vertical scrollbar (if present) at the right edge
-    float vScrollbarReserveWidth = COMPUTE_V_SCROLLBAR_RESERVE_WIDTH(scrollbarStyle, node);
+    float vScrollbarReserveWidth = 0.0f;
+    if (NODE_CONTENTS_OVERFLOW_V(node) && (node->layoutFlags & (OVERFLOW_VERTICAL_SCROLL | OVERFLOW_VERTICAL_SCROLL_OVERLAY))) {
+        vScrollbarReserveWidth = V_SCROLLBAR_TRACK_WIDTH(scrollbarStyle, node);
+    }
 
     // Track length along the scroll axis
     infoOut->trackW = n->width - NODE_BORDER_LEFT_RIGHT(node) - vScrollbarReserveWidth;
@@ -150,20 +230,16 @@ void COMPUTE_H_SCROLLBAR_INFO(Stylesheet_Scrollbar_Style* scrollbarStyle, const 
     if (thumbBottomRadiiSum > infoOut->thumbW) { float scale = infoOut->thumbW / thumbBottomRadiiSum; infoOut->thumbRadiusBL *= scale; infoOut->thumbRadiusBR *= scale; }
 }
 
-float32 COMPUTE_SCROLL_X_OFFSET(const Node* node)
+float32 COMPUTE_SCROLL_X_OFFSET(Stylesheet_Scrollbar_Style* scrollbarStyle, const Node* node)
 {
     float viewW = node->base.width - NODE_BORDER_LEFT_RIGHT(node) - node->base.padLeft - node->base.padRight;
-    float contentScrollRange = fmaxf(node->base.contentWidth - viewW, 0.0f);
+    float contentScrollRange = fmaxf(node->base.contentWidth + V_SCROLLBAR_RESERVE_WIDTH(scrollbarStyle, node) - viewW, 0.0f);
     return -node->base.scrollX * contentScrollRange;
 }
 
 float32 COMPUTE_SCROLL_Y_OFFSET(Stylesheet_Scrollbar_Style* scrollbarStyle, const Node* node)
 {
     float viewH = node->base.height - NODE_BORDER_TOP_BOTTOM(node) - node->base.padTop - node->base.padBottom;
-    float horizontalScrollbarExtraHeight = 0.0f;
-    if (NODE_CONTENTS_OVERFLOW_H(node) && (node->layoutFlags & (OVERFLOW_HORIZONTAL_SCROLL))) {
-        horizontalScrollbarExtraHeight = H_SCROLLBAR_TRACK_HEIGHT(scrollbarStyle);
-    }
-    float contentScrollRange = fmaxf(node->base.contentHeight + horizontalScrollbarExtraHeight - viewH, 0.0f);
+    float contentScrollRange = fmaxf(node->base.contentHeight + H_SCROLLBAR_RESERVE_HEIGHT(scrollbarStyle, node) - viewH, 0.0f);
     return -node->base.scrollV * contentScrollRange;
 }

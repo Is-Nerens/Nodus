@@ -63,13 +63,13 @@ typedef struct Stylesheet_Scrollbar_Style
     uint8 thumbThickness;
     uint8 thumbBorderTop, thumbBorderBottom, thumbBorderLeft, thumbBorderRight;
     uint8 thumbBorderRadiusTl, thumbBorderRadiusTr, thumbBorderRadiusBl, thumbBorderRadiusBr;
-    uint8 thumbBackgroundR, thumbBackgroundG, thumbBackgroundB;
-    uint8 thumbBorderR, thumbBorderG, thumbBorderB;
+    uint8 thumbBackgroundR, thumbBackgroundG, thumbBackgroundB, thumbBackgroundA;
+    uint8 thumbBorderR, thumbBorderG, thumbBorderB, thumbBorderA, thumbBorderHairlineFlags;
     uint8 trackPadTop, trackPadBottom, trackPadLeft, trackPadRight;
-    uint8 trackBorderTop, trackBorderBottom, trackBorderLeft, trackBorderRight;
+    uint8 trackBorderTop, trackBorderBottom, trackBorderLeft, trackBorderRight, trackBorderHairlineFlags;
     uint8 trackBorderRadiusTl, trackBorderRadiusTr, trackBorderRadiusBl, trackBorderRadiusBr;
-    uint8 trackBackgroundR, trackBackgroundG, trackBackgroundB;
-    uint8 trackBorderR, trackBorderG, trackBorderB;
+    uint8 trackBackgroundR, trackBackgroundG, trackBackgroundB, trackBackgroundA;
+    uint8 trackBorderR, trackBorderG, trackBorderB, trackBorderA;
 } Stylesheet_Scrollbar_Style;
 
 typedef struct Stylesheet

@@ -119,15 +119,19 @@ void Stylesheet_Init(Stylesheet* ss)
     ss->scrollbarStyle.thumbBackgroundR = 210;
     ss->scrollbarStyle.thumbBackgroundG = 210;
     ss->scrollbarStyle.thumbBackgroundB = 210;
+    ss->scrollbarStyle.thumbBackgroundB = 255;
     ss->scrollbarStyle.thumbBorderR = 240;
     ss->scrollbarStyle.thumbBorderG = 240;
     ss->scrollbarStyle.thumbBorderB = 240;
+    ss->scrollbarStyle.thumbBorderB = 255;
     ss->scrollbarStyle.trackBackgroundR = 40;
     ss->scrollbarStyle.trackBackgroundG = 40;
     ss->scrollbarStyle.trackBackgroundB = 40;
+    ss->scrollbarStyle.trackBackgroundB = 255;
     ss->scrollbarStyle.trackBorderR = 40;
     ss->scrollbarStyle.trackBorderG = 40;
     ss->scrollbarStyle.trackBorderB = 40;
+    ss->scrollbarStyle.trackBorderA = 255;
 }
 
 void Stylesheet_Free(Stylesheet* ss, VkDevice device, VkDescriptorPool fontPool)

@@ -217,10 +217,10 @@ typedef struct NU_NodeDimensions
 typedef struct ClipBounds
 {
     int parentClipIndex;
-    uint16 top;
-    uint16 bottom;
-    uint16 left;
-    uint16 right;
+    float32 top;
+    float32 bottom;
+    float32 left;
+    float32 right;
     uint8 radiusTL;
     uint8 radiusTR;
     uint8 radiusBL;
@@ -327,7 +327,7 @@ static inline bool NODE_CAN_HAVE_TEXT_CONTENT(const Node* node)
 
 static inline bool NODE_CONTENTS_OVERFLOW_V(const Node* node)
 {
-    return node->base.contentHeight > NODE_INNER_WIDTH(node);
+    return node->base.contentHeight > NODE_INNER_HEIGHT(node);
 }
 
 static inline bool NODE_CONTENTS_OVERFLOW_H(const Node* node)

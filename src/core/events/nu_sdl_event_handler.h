@@ -459,7 +459,7 @@ bool HandleEvent(SDL_Event* event)
 
                 // Update scrollV
                 if (canV && wheelY != 0.0f) {
-                    float trackHeight = n->height - NODE_BORDER_TOP_BOTTOM(node);
+                    float trackHeight = n->height - NODE_BORDER_TOP_BOTTOM(node) - H_SCROLLBAR_RESERVE_HEIGHT(scrollbarStyle, node);
                     float usableTrackHeight = trackHeight - (float)scrollbarStyle->trackPadTop - (float)scrollbarStyle->trackPadBottom;
                     n->scrollV -= wheelY * (usableTrackHeight / n->contentHeight) * 0.05f * window->renderScale;
                     n->scrollV = fminf(fmaxf(n->scrollV, 0.0f), 1.0f); // clamp to [0,1]
@@ -467,7 +467,7 @@ bool HandleEvent(SDL_Event* event)
 
                 // Update scrollX
                 if (canH && wheelX != 0.0f) {
-                    float trackWidth = n->width - NODE_BORDER_LEFT_RIGHT(node) - COMPUTE_V_SCROLLBAR_RESERVE_WIDTH(scrollbarStyle, node);
+                    float trackWidth = n->width - NODE_BORDER_LEFT_RIGHT(node) - V_SCROLLBAR_RESERVE_WIDTH(scrollbarStyle, node);
                     float usableTrackWidth = trackWidth - (float)scrollbarStyle->trackPadLeft - (float)scrollbarStyle->trackPadRight;
                     n->scrollX += wheelX * (usableTrackWidth / n->contentWidth) * 0.05f * window->renderScale;
                     n->scrollX = fminf(fmaxf(n->scrollX, 0.0f), 1.0f);

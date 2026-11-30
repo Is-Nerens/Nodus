@@ -143,6 +143,13 @@ void NU_Mouse_Hover()
         }
         stack.size -= 1;
 
+        // Check for scroll hover on the node itself (covers window node)
+        if (((NODE_CONTENTS_OVERFLOW_V(current_node) && (current_node->layoutFlags & (OVERFLOW_VERTICAL_SCROLL | OVERFLOW_VERTICAL_SCROLL_OVERLAY))) ||
+             (NODE_CONTENTS_OVERFLOW_H(current_node) && (current_node->layoutFlags & (OVERFLOW_HORIZONTAL_SCROLL | OVERFLOW_HORIZONTAL_SCROLL_OVERLAY)))))
+        {
+            GUI.scroll_hovered_node = current_node;
+        }
+
         // Skip children
         if (current_node->type == NU_TYPE_BUTTON) continue;
 
@@ -158,12 +165,6 @@ void NU_Mouse_Hover()
                 child = child->nextSibling; continue;
             }
 
-            // Check for scroll hover
-            if ((NODE_CONTENTS_OVERFLOW_V(child) && (child->layoutFlags & (OVERFLOW_VERTICAL_SCROLL | OVERFLOW_VERTICAL_SCROLL_OVERLAY))) ||
-                (NODE_CONTENTS_OVERFLOW_H(child) && (child->layoutFlags & (OVERFLOW_HORIZONTAL_SCROLL | OVERFLOW_HORIZONTAL_SCROLL_OVERLAY))))
-            {
-                GUI.scroll_hovered_node = child;
-            }
             Array_Push(&stack, &child);
 
             // Move to the next child

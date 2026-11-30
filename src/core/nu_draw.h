@@ -1,5 +1,6 @@
 #pragma once
 
+#include "nu_scrollbar_calculations.h"
 #include "vulkan/vulkan_core.h"
 #define ABSOLUTE_Z_LAYER 8192
 #define SCROLL_OVERLAY_Z_LAYER 4096
@@ -26,6 +27,14 @@ static NodeOverlap NodeHorizontalOverlapState(Node* node, float x, float w)
     return (NodeOverlap)(overlap + inside);
 }
 
+inline int NodeOutsideBounds(Node* node, float left, float right, float top, float bottom)
+{
+    return (node->base.y + node->base.height < top) |
+           (node->base.y > bottom) |
+           (node->base.x + node->base.width < left) |
+           (node->base.x > right);
+}
+
 static inline float ComputeZ(uint32 layer, uint8 sublayer)
 {
     uint32 p = layer * 8u + (uint32)(sublayer & 7u);   // ∈ [0, 2048)
@@ -33,21 +42,6 @@ static inline float ComputeZ(uint32 layer, uint8 sublayer)
     float z;
     memcpy(&z, &bits, sizeof z);
     return z;
-}
-
-inline int NodeOutsideWindow(Node* node, int winW, int winH)
-{
-    float right  = node->base.x + node->base.width;
-    float bottom = node->base.y + node->base.height;
-    return (right < 0 || bottom < 0 || node->base.x > winW || node->base.y > winH);
-}
-
-inline int NodeOutsideBounds(Node* node, float left, float right, float top, float bottom)
-{
-    return (node->base.y + node->base.height < top) |
-           (node->base.y > bottom) |
-           (node->base.x + node->base.width < left) |
-           (node->base.x > right);
 }
 
 void NU_AddNodeTextToRenderDataArray(Node* node, ClipBounds* clip, float z, float dpiScale, Array* textRenderData)
@@ -274,7 +268,7 @@ void Add_NodeRectRenderData(
 }
 
 void Add_VScrollbarRenderData(
-    Node* node, float z, float dpiScale, bool drawTrack,
+    Node* node, float z, float dpiScale, ClipBounds* clip,
     Stylesheet_Scrollbar_Style* scrollbarStyle,
     Array* borderRects
 )
@@ -283,36 +277,41 @@ void Add_VScrollbarRenderData(
     COMPUTE_V_SCROLLBAR_INFO(scrollbarStyle, node, &info);
 
     // Track
-    if (drawTrack)
-    {
-        BorderRectRenderData* trackRData = Array_PushEmpty(borderRects);
-        trackRData->x = info.trackX;
-        trackRData->y = info.trackY;
-        trackRData->z = z;
-        trackRData->w = info.trackW;
-        trackRData->h = info.trackH;
-        trackRData->radiusTl = info.trackRadiusTL;
-        trackRData->radiusTr = info.trackRadiusTR;
-        trackRData->radiusBl = info.trackRadiusBL;
-        trackRData->radiusBr = info.trackRadiusBR;
-        NuColor trackCol = {
-            scrollbarStyle->trackBackgroundR,
-            scrollbarStyle->trackBackgroundG,
-            scrollbarStyle->trackBackgroundB,
-            255
-        };
-        NuColor borderCol = {
-            scrollbarStyle->trackBorderR,
-            scrollbarStyle->trackBorderG,
-            scrollbarStyle->trackBorderB,
-            255
-        };
-        trackRData->backgroundRGBA = PackColorIntoUint32(trackCol);
-        trackRData->borderRGBA = PackColorIntoUint32(borderCol);
-        trackRData->borderTop = scrollbarStyle->trackBorderTop;
-        trackRData->borderBottom = scrollbarStyle->trackBorderBottom;
-        trackRData->borderLeft = scrollbarStyle->trackBorderLeft;
-        trackRData->borderRight = scrollbarStyle->trackBorderRight;
+    BorderRectRenderData* trackRData = Array_PushEmpty(borderRects);
+    trackRData->x = info.trackX;
+    trackRData->y = info.trackY;
+    trackRData->z = z;
+    trackRData->w = info.trackW;
+    trackRData->h = info.trackH;
+    trackRData->radiusTl = info.trackRadiusTL;
+    trackRData->radiusTr = info.trackRadiusTR;
+    trackRData->radiusBl = info.trackRadiusBL;
+    trackRData->radiusBr = info.trackRadiusBR;
+    NuColor trackCol = {
+        scrollbarStyle->trackBackgroundR,
+        scrollbarStyle->trackBackgroundG,
+        scrollbarStyle->trackBackgroundB,
+        scrollbarStyle->trackBackgroundA
+    };
+    NuColor borderCol = {
+        scrollbarStyle->trackBorderR,
+        scrollbarStyle->trackBorderG,
+        scrollbarStyle->trackBorderB,
+        scrollbarStyle->trackBorderA
+    };
+    trackRData->backgroundRGBA = PackColorIntoUint32(trackCol);
+    trackRData->borderRGBA = PackColorIntoUint32(borderCol);
+    trackRData->borderTop = SCROLLBAR_TRACK_BORDER_TOP(scrollbarStyle, node);
+    trackRData->borderBottom = SCROLLBAR_TRACK_BORDER_BOTTOM(scrollbarStyle, node);
+    trackRData->borderLeft = SCROLLBAR_TRACK_BORDER_LEFT(scrollbarStyle, node);
+    trackRData->borderRight = SCROLLBAR_TRACK_BORDER_RIGHT(scrollbarStyle, node);
+    if (clip) {
+        trackRData->clipTop = clip->top;
+        trackRData->clipBottom = clip->bottom;
+        trackRData->clipLeft = clip->left;
+        trackRData->clipRight = clip->right;
+    }
+    else {
         trackRData->clipTop = 0;
         trackRData->clipBottom = 16000;
         trackRData->clipLeft = 0;
@@ -334,28 +333,36 @@ void Add_VScrollbarRenderData(
         scrollbarStyle->thumbBackgroundR,
         scrollbarStyle->thumbBackgroundG,
         scrollbarStyle->thumbBackgroundB,
-        255
+        scrollbarStyle->thumbBackgroundA
     };
     NuColor thumbBorderCol = {
         scrollbarStyle->thumbBorderR,
         scrollbarStyle->thumbBorderG,
         scrollbarStyle->thumbBorderB,
-        255
+        scrollbarStyle->thumbBorderA
     };
     thumbRData->backgroundRGBA = PackColorIntoUint32(thumbBgCol);
     thumbRData->borderRGBA = PackColorIntoUint32(thumbBorderCol);
-    thumbRData->borderTop = scrollbarStyle->thumbBorderTop;
-    thumbRData->borderBottom = scrollbarStyle->thumbBorderBottom;
-    thumbRData->borderLeft = scrollbarStyle->thumbBorderLeft;
-    thumbRData->borderRight = scrollbarStyle->thumbBorderRight;
-    thumbRData->clipTop = 0;
-    thumbRData->clipBottom = 16000;
-    thumbRData->clipLeft = 0;
-    thumbRData->clipRight = 16000;
+    thumbRData->borderTop = SCROLLBAR_THUMB_BORDER_TOP(scrollbarStyle, node);
+    thumbRData->borderBottom = SCROLLBAR_THUMB_BORDER_BOTTOM(scrollbarStyle, node);
+    thumbRData->borderLeft = SCROLLBAR_THUMB_BORDER_LEFT(scrollbarStyle, node);
+    thumbRData->borderRight = SCROLLBAR_THUMB_BORDER_RIGHT(scrollbarStyle, node);
+    if (clip) {
+        thumbRData->clipTop = clip->top;
+        thumbRData->clipBottom = clip->bottom;
+        thumbRData->clipLeft = clip->left;
+        thumbRData->clipRight = clip->right;
+    }
+    else {
+        thumbRData->clipTop = 0;
+        thumbRData->clipBottom = 16000;
+        thumbRData->clipLeft = 0;
+        thumbRData->clipRight = 16000;
+    }
 }
 
 void Add_HScrollbarRenderData(
-    Node* node, float z, float dpiScale, bool drawTrack,
+    Node* node, float z, float dpiScale, ClipBounds* clip,
     Stylesheet_Scrollbar_Style* scrollbarStyle,
     Array* borderRects
 )
@@ -364,36 +371,41 @@ void Add_HScrollbarRenderData(
     COMPUTE_H_SCROLLBAR_INFO(scrollbarStyle, node, &info);
 
     // Track
-    if (drawTrack)
-    {
-        BorderRectRenderData* trackRData = Array_PushEmpty(borderRects);
-        trackRData->x = info.trackX;
-        trackRData->y = info.trackY;
-        trackRData->z = z;
-        trackRData->w = info.trackW;
-        trackRData->h = info.trackH;
-        trackRData->radiusTl = info.trackRadiusTL;
-        trackRData->radiusTr = info.trackRadiusTR;
-        trackRData->radiusBl = info.trackRadiusBL;
-        trackRData->radiusBr = info.trackRadiusBR;
-        NuColor trackCol = {
-            scrollbarStyle->trackBackgroundR,
-            scrollbarStyle->trackBackgroundG,
-            scrollbarStyle->trackBackgroundB,
-            255
-        };
-        NuColor borderCol = {
-            scrollbarStyle->trackBorderR,
-            scrollbarStyle->trackBorderG,
-            scrollbarStyle->trackBorderB,
-            255
-        };
-        trackRData->backgroundRGBA = PackColorIntoUint32(trackCol);
-        trackRData->borderRGBA = PackColorIntoUint32(borderCol);
-        trackRData->borderTop = scrollbarStyle->trackBorderTop;
-        trackRData->borderBottom = scrollbarStyle->trackBorderBottom;
-        trackRData->borderLeft = scrollbarStyle->trackBorderLeft;
-        trackRData->borderRight = scrollbarStyle->trackBorderRight;
+    BorderRectRenderData* trackRData = Array_PushEmpty(borderRects);
+    trackRData->x = info.trackX;
+    trackRData->y = info.trackY;
+    trackRData->z = z;
+    trackRData->w = info.trackW;
+    trackRData->h = info.trackH;
+    trackRData->radiusTl = info.trackRadiusTL;
+    trackRData->radiusTr = info.trackRadiusTR;
+    trackRData->radiusBl = info.trackRadiusBL;
+    trackRData->radiusBr = info.trackRadiusBR;
+    NuColor trackCol = {
+        scrollbarStyle->trackBackgroundR,
+        scrollbarStyle->trackBackgroundG,
+        scrollbarStyle->trackBackgroundB,
+        scrollbarStyle->trackBackgroundA
+    };
+    NuColor borderCol = {
+        scrollbarStyle->trackBorderR,
+        scrollbarStyle->trackBorderG,
+        scrollbarStyle->trackBorderB,
+        scrollbarStyle->trackBorderA
+    };
+    trackRData->backgroundRGBA = PackColorIntoUint32(trackCol);
+    trackRData->borderRGBA = PackColorIntoUint32(borderCol);
+    trackRData->borderTop = SCROLLBAR_TRACK_BORDER_TOP(scrollbarStyle, node);
+    trackRData->borderBottom = SCROLLBAR_TRACK_BORDER_BOTTOM(scrollbarStyle, node);
+    trackRData->borderLeft = SCROLLBAR_TRACK_BORDER_LEFT(scrollbarStyle, node);
+    trackRData->borderRight = SCROLLBAR_TRACK_BORDER_RIGHT(scrollbarStyle, node);
+    if (clip) {
+        trackRData->clipTop = clip->top;
+        trackRData->clipBottom = clip->bottom;
+        trackRData->clipLeft = clip->left;
+        trackRData->clipRight = clip->right;
+    }
+    else {
         trackRData->clipTop = 0;
         trackRData->clipBottom = 16000;
         trackRData->clipLeft = 0;
@@ -415,24 +427,32 @@ void Add_HScrollbarRenderData(
         scrollbarStyle->thumbBackgroundR,
         scrollbarStyle->thumbBackgroundG,
         scrollbarStyle->thumbBackgroundB,
-        255
+        scrollbarStyle->thumbBackgroundA
     };
     NuColor thumbBorderCol = {
         scrollbarStyle->thumbBorderR,
         scrollbarStyle->thumbBorderG,
         scrollbarStyle->thumbBorderB,
-        255
+        scrollbarStyle->thumbBorderA
     };
     thumbRData->backgroundRGBA = PackColorIntoUint32(thumbBgCol);
     thumbRData->borderRGBA = PackColorIntoUint32(thumbBorderCol);
-    thumbRData->borderTop = scrollbarStyle->thumbBorderTop;
-    thumbRData->borderBottom = scrollbarStyle->thumbBorderBottom;
-    thumbRData->borderLeft = scrollbarStyle->thumbBorderLeft;
-    thumbRData->borderRight = scrollbarStyle->thumbBorderRight;
-    thumbRData->clipTop = 0;
-    thumbRData->clipBottom = 16000;
-    thumbRData->clipLeft = 0;
-    thumbRData->clipRight = 16000;
+    thumbRData->borderTop = SCROLLBAR_THUMB_BORDER_TOP(scrollbarStyle, node);
+    thumbRData->borderBottom = SCROLLBAR_THUMB_BORDER_BOTTOM(scrollbarStyle, node);
+    thumbRData->borderLeft = SCROLLBAR_THUMB_BORDER_LEFT(scrollbarStyle, node);
+    thumbRData->borderRight = SCROLLBAR_THUMB_BORDER_RIGHT(scrollbarStyle, node);
+    if (clip) {
+        thumbRData->clipTop = clip->top;
+        thumbRData->clipBottom = clip->bottom;
+        thumbRData->clipLeft = clip->left;
+        thumbRData->clipRight = clip->right;
+    }
+    else {
+        thumbRData->clipTop = 0;
+        thumbRData->clipBottom = 16000;
+        thumbRData->clipLeft = 0;
+        thumbRData->clipRight = 16000;
+    }
 }
 
 void NU_GenerateDrawlists()
@@ -481,18 +501,13 @@ void NU_GenerateDrawlists()
             nodeInnerWidth = NODE_INNER_WIDTH(node);
         }
 
-        // Cache window dimensions
-        int winW, winH;
-        SDL_Window* window = DisplayManager_GetNodeSDLWindow(&GUI.displayManager, node);
-        SDL_GetWindowSizeInPixels(window, &winW, &winH);
-
         // Iterate over children
         Node* child = node->firstChild;
         while(child)
         {
             // Hide child if inherits parent's visibility OR should hide
             bool inheritHiddenness = child->type != NU_TYPE_WINDOW && NodeStateHidden(node);
-            bool makeHidden = NodeStateHidden(child) || NodeOutsideWindow(child, winW, winH);
+            bool makeHidden = NodeStateHidden(child);
             if (inheritHiddenness || makeHidden) {
                 child->stateFlags |= STATE_FLAG_HIDDEN;
                 child = child->nextSibling; continue;
@@ -504,7 +519,7 @@ void NU_GenerateDrawlists()
             }
 
             // If overlap clipping is enabled on parent
-            if (child->type != NU_TYPE_WINDOW && child->type != NU_TYPE_THEAD && (clipEnabledV || clipEnabledH))
+            if (child->type != NU_TYPE_WINDOW && (clipEnabledV || clipEnabledH))
             {
                 NodeOverlap verticalOverlap = clipEnabledV ? NodeVerticalOverlapState(child, nodeInnerY, nodeInnerHeight) : NODE_OVERLAP_INSIDE;
                 NodeOverlap horizontalOverlap = clipEnabledH ? NodeHorizontalOverlapState(child, nodeInnerX, nodeInnerWidth) : NODE_OVERLAP_INSIDE;
@@ -518,35 +533,29 @@ void NU_GenerateDrawlists()
                 else if (verticalOverlap == NODE_OVERLAP_PARTIAL || horizontalOverlap == NODE_OVERLAP_PARTIAL) {
 
                     // Add clip bounds
-                    ClipBounds* clip = NULL;
-                    if (child->clipIndex == -1) {
-                        clip = Array_PushEmptyZero(&GUI.displayManager.clipArray);
-                        clip->right = 16000;
-                        clip->bottom = 16000;
-                        clip->parentClipIndex = -1;
-                        child->clipIndex = Array_Length(&GUI.displayManager.clipArray) - 1;
-                    }
-                    else {
-                        clip = Array_Get(&GUI.displayManager.clipArray, child->clipIndex);
-                    }
+                    ClipBounds* clip = Array_PushEmptyZero(&GUI.displayManager.clipArray);
+                    clip->right = 16000;
+                    clip->bottom = 16000;
+                    clip->parentClipIndex = -1;
+                    child->clipIndex = Array_Length(&GUI.displayManager.clipArray) - 1;
 
                     // Set child clip (top, bottom, left, right) to parent (top, bottom, left, right)
                     if (clipEnabledV) {
-                        clip->top    = fmaxf(child->base.y - 1, nodeInnerY);
-                        clip->bottom = fminf(child->base.y + child->base.height, nodeInnerY + nodeInnerHeight);
+                        clip->top    = max(child->base.y, nodeInnerY);
+                        clip->bottom = min(child->base.y + child->base.height, nodeInnerY + nodeInnerHeight - H_SCROLLBAR_RESERVE_HEIGHT(&GUI.stylesheet.scrollbarStyle, node));
                     }
                     if (clipEnabledH) {
-                        clip->left   = fmaxf(child->base.x - 1, nodeInnerX);
-                        clip->right  = fminf(child->base.x + child->base.width, nodeInnerX + nodeInnerWidth);
+                        clip->left   = max(child->base.x, nodeInnerX);
+                        clip->right  = min(child->base.x + child->base.width, nodeInnerX + nodeInnerWidth - V_SCROLLBAR_RESERVE_WIDTH(&GUI.stylesheet.scrollbarStyle, node));
                     }
 
                     // If parent is also clipped -> merge clips (stack clipping behaviour)
                     if (node->clipIndex != -1) {
                         ClipBounds* parentClip = Array_Get(&GUI.displayManager.clipArray, node->clipIndex);
-                        clip->top    = fmaxf(clip->top,    parentClip->top);
-                        clip->bottom = fminf(clip->bottom, parentClip->bottom);
-                        clip->left   = fmaxf(clip->left,   parentClip->left);
-                        clip->right  = fminf(clip->right,  parentClip->right);
+                        clip->top    = max(clip->top,    parentClip->top);
+                        clip->bottom = min(clip->bottom, parentClip->bottom);
+                        clip->left   = max(clip->left,   parentClip->left);
+                        clip->right  = min(clip->right,  parentClip->right);
                         clip->parentClipIndex = node->clipIndex;
                     }
 
@@ -554,11 +563,27 @@ void NU_GenerateDrawlists()
                     SetNodeDrawlist_Clipped(&GUI.displayManager, child);
                     if (child->type == NU_TYPE_CANVAS) SetNodeDrawlist_Canvas(&GUI.displayManager, child);
                 }
-
-                // child does not overlap parent -> child contained squarely within scroll parent
+                // child is contained squarely within parent
                 else {
-                    SetNodeDrawlist_Draw(&GUI.displayManager, child);
-                    if (child->type == NU_TYPE_CANVAS) SetNodeDrawlist_Canvas(&GUI.displayManager, child);
+                    // If parent has clipping
+                    if (node->clipIndex != -1) {
+                        ClipBounds* clip = Array_Get(&GUI.displayManager.clipArray, node->clipIndex);
+
+                        // Totally ignore children outside of inherited clip bounds
+                        if (NodeOutsideBounds(child, clip->left, clip->right, clip->top, clip->bottom)) {
+                            child->stateFlags |= STATE_FLAG_HIDDEN;
+                        }
+                        else {
+                            child->clipIndex = node->clipIndex;
+                            SetNodeDrawlist_Clipped(&GUI.displayManager, child);
+                            if (child->type == NU_TYPE_CANVAS) SetNodeDrawlist_Canvas(&GUI.displayManager, child);
+                        }
+                    }
+                    // Else neither parent nor child are clipped
+                    else {
+                        SetNodeDrawlist_Draw(&GUI.displayManager, child);
+                        if (child->type == NU_TYPE_CANVAS) SetNodeDrawlist_Canvas(&GUI.displayManager, child);
+                    }
                 }
             }
 
@@ -840,50 +865,25 @@ void NU_Draw()
 
             // Border rect render data
             Add_NodeRectRenderData(node, ComputeZ(node->layer + ABSOLUTE_Z_LAYER * NodeStatePosAbsolute(node), 0), dpiScale, NULL, &GUI.borderRectsRenderData);
-            if (NODE_CONTENTS_OVERFLOW_V(node)) {
-
-                if ((node->layoutFlags & OVERFLOW_VERTICAL_SCROLL)) {
-                    Add_VScrollbarRenderData(
-                        node,
-                        ComputeZ(node->layer + SCROLL_OVERLAY_Z_LAYER + ABSOLUTE_Z_LAYER * NodeStatePosAbsolute(node), 1),
-                        dpiScale,
-                        true,
-                        &GUI.stylesheet.scrollbarStyle,
-                        &GUI.borderRectsRenderData
-                    );
-                }
-                else if ((node->layoutFlags & OVERFLOW_VERTICAL_SCROLL_OVERLAY)) {
-                    Add_VScrollbarRenderData(
-                        node,
-                        ComputeZ(node->layer + SCROLL_OVERLAY_Z_LAYER + ABSOLUTE_Z_LAYER * NodeStatePosAbsolute(node), 4),
-                        dpiScale,
-                        false,
-                        &GUI.stylesheet.scrollbarStyle,
-                        &GUI.borderRectsRenderData
-                    );
-                }
+            if (NODE_CONTENTS_OVERFLOW_V(node) && (node->layoutFlags & (OVERFLOW_VERTICAL_SCROLL | OVERFLOW_VERTICAL_SCROLL_OVERLAY))) {
+                Add_VScrollbarRenderData(
+                    node,
+                    ComputeZ(node->layer + SCROLL_OVERLAY_Z_LAYER + ABSOLUTE_Z_LAYER * NodeStatePosAbsolute(node), 1),
+                    dpiScale,
+                    NULL,
+                    &GUI.stylesheet.scrollbarStyle,
+                    &GUI.borderRectsRenderData
+                );
             }
-            if (NODE_CONTENTS_OVERFLOW_H(node)) {
-                if ((node->layoutFlags & OVERFLOW_HORIZONTAL_SCROLL)) {
-                    Add_HScrollbarRenderData(
-                        node,
-                        ComputeZ(node->layer + SCROLL_OVERLAY_Z_LAYER + ABSOLUTE_Z_LAYER * NodeStatePosAbsolute(node), 1),
-                        dpiScale,
-                        true,
-                        &GUI.stylesheet.scrollbarStyle,
-                        &GUI.borderRectsRenderData
-                    );
-                }
-                else if ((node->layoutFlags & OVERFLOW_HORIZONTAL_SCROLL_OVERLAY)) {
-                    Add_HScrollbarRenderData(
-                        node,
-                        ComputeZ(node->layer + SCROLL_OVERLAY_Z_LAYER + SCROLL_OVERLAY_Z_LAYER + ABSOLUTE_Z_LAYER * NodeStatePosAbsolute(node), 4),
-                        dpiScale,
-                        false,
-                        &GUI.stylesheet.scrollbarStyle,
-                        &GUI.borderRectsRenderData
-                    );
-                }
+            if (NODE_CONTENTS_OVERFLOW_H(node) && (node->layoutFlags & (OVERFLOW_HORIZONTAL_SCROLL | OVERFLOW_HORIZONTAL_SCROLL_OVERLAY))) {
+                Add_HScrollbarRenderData(
+                    node,
+                    ComputeZ(node->layer + SCROLL_OVERLAY_Z_LAYER + ABSOLUTE_Z_LAYER * NodeStatePosAbsolute(node), 1),
+                    dpiScale,
+                    NULL,
+                    &GUI.stylesheet.scrollbarStyle,
+                    &GUI.borderRectsRenderData
+                );
             }
 
             // Text content render data
@@ -949,6 +949,26 @@ void NU_Draw()
             // Border rect render data
             ClipBounds* clip = Array_Get(&GUI.displayManager.clipArray, node->clipIndex);
             Add_NodeRectRenderData(node, ComputeZ(node->layer + ABSOLUTE_Z_LAYER * NodeStatePosAbsolute(node), 0), dpiScale, clip, &GUI.borderRectsRenderData);
+            if (NODE_CONTENTS_OVERFLOW_V(node) && (node->layoutFlags & (OVERFLOW_VERTICAL_SCROLL | OVERFLOW_VERTICAL_SCROLL_OVERLAY))) {
+                Add_VScrollbarRenderData(
+                    node,
+                    ComputeZ(node->layer + SCROLL_OVERLAY_Z_LAYER + ABSOLUTE_Z_LAYER * NodeStatePosAbsolute(node), 1),
+                    dpiScale,
+                    clip,
+                    &GUI.stylesheet.scrollbarStyle,
+                    &GUI.borderRectsRenderData
+                );
+            }
+            if (NODE_CONTENTS_OVERFLOW_H(node) && (node->layoutFlags & (OVERFLOW_HORIZONTAL_SCROLL | OVERFLOW_HORIZONTAL_SCROLL_OVERLAY))) {
+                Add_HScrollbarRenderData(
+                    node,
+                    ComputeZ(node->layer + SCROLL_OVERLAY_Z_LAYER + ABSOLUTE_Z_LAYER * NodeStatePosAbsolute(node), 1),
+                    dpiScale,
+                    clip,
+                    &GUI.stylesheet.scrollbarStyle,
+                    &GUI.borderRectsRenderData
+                );
+            }
 
             // Text content render data
             if (NODE_HAS_TEXT_CONTENT(node)) {

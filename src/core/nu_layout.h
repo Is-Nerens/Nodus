@@ -19,7 +19,7 @@ static void NU_ApplyMinMaxHeightConstraint(Node* node)
     node->base.height = max(node->base.height, node->base.preferredHeight);
 }
 
-static void NU_Prepass(BreadthFirstSearch* bfs, Array* scrollAutoNodes)
+static void NU_Prepass(BreadthFirstSearch* bfs)
 {
     Node* node;
     while (BreadthFirstSearch_Next(bfs, &node)) {
@@ -39,11 +39,6 @@ static void NU_Prepass(BreadthFirstSearch* bfs, Array* scrollAutoNodes)
             node->stateFlags |= STATE_FLAG_POS_ABSOLUTE;
         }
 
-        // Add node to list of scroll auto nodes
-        if (scrollAutoNodes != NULL && (node->layoutFlags & OVERFLOW_VERTICAL_SCROLL)) {
-            Array_Push(scrollAutoNodes, &node);
-        }
-
         // Reset position and content size
         node->base.x = 0.0f;
         node->base.y = 0.0f;
@@ -56,8 +51,12 @@ static void NU_Prepass(BreadthFirstSearch* bfs, Array* scrollAutoNodes)
             Window* window = DisplayManager_GetNodeWindow(&GUI.displayManager, node);
             SDL_Window* sdlWin = window->sdlWin;
             SDL_GetWindowSize(sdlWin, &winWidth, &winHeight);
-            node->base.contentWidth = winWidth;
-            node->base.contentHeight = winHeight;
+            node->base.minWidth = winWidth;
+            node->base.maxWidth = winWidth;
+            node->base.preferredWidth = winWidth;
+            node->base.minHeight = winHeight;
+            node->base.maxHeight = winHeight;
+            node->base.preferredHeight = winHeight;
             node->inverseDpiScaleMinusOne = (1.0f / window->renderScale) - 1.0f;
         }
         // Inherit inverseDpiScale from parent
@@ -172,14 +171,10 @@ static void NU_PropagateChildWidthsToParents(ReverseBreadthFirstSearch* rbfs)
         // Horizontal layout with children -> add child gap to content width
         if (is_layout_horizontal && visibleChildren > 0) node->base.contentWidth += (visibleChildren - 1) * node->base.gap;
 
-        // Vertical layout with children and overflow-v scroll -> reserve scrollbar width
-        if (!is_layout_horizontal && visibleChildren > 0 && (node->layoutFlags & OVERFLOW_VERTICAL_SCROLL)) {
-            node->base.contentWidth += V_SCROLLBAR_TRACK_WIDTH(&GUI.stylesheet.scrollbarStyle);
-        }
 
         // Recalculate width to account for content width
         if (node->type != NU_TYPE_WINDOW && node->base.contentWidth > node->base.width) {
-            node->base.width = node->base.contentWidth + NODE_BORDER_PAD_WIDTH(node);
+            node->base.width = node->base.contentWidth + NODE_BORDER_PAD_WIDTH(node) + V_SCROLLBAR_RESERVE_WIDTH(&GUI.stylesheet.scrollbarStyle, node);
             NU_ApplyMinMaxWidthConstraint(node);
         }
     }
@@ -217,21 +212,15 @@ static void NU_PropagateChildHeightsToParents(ReverseBreadthFirstSearch* rbfs)
 
         // Recalculate height to account for content height
         if (node->type != NU_TYPE_WINDOW) {
-            if (!(node->layoutFlags & (OVERFLOW_VERTICAL_SCROLL | OVERFLOW_VERTICAL_SCROLL_OVERLAY))) {
-                node->base.height = node->base.contentHeight + NODE_BORDER_PAD_HEIGHT(node);
-            }
-            if (NODE_CONTENTS_OVERFLOW_H(node) && (node->layoutFlags & (OVERFLOW_HORIZONTAL_SCROLL))) {
-                node->base.height += H_SCROLLBAR_TRACK_HEIGHT(&GUI.stylesheet.scrollbarStyle);
-            }
+            node->base.height = node->base.contentHeight + NODE_BORDER_PAD_HEIGHT(node) + H_SCROLLBAR_RESERVE_HEIGHT(&GUI.stylesheet.scrollbarStyle, node);
             NU_ApplyMinMaxHeightConstraint(node);
         }
     }
 }
 
-static void NU_GrowShrinkChildWidths(Node* node, float scrollbarThickness)
+static void NU_GrowShrinkChildWidths(Node* node)
 {
     float remainingWidth = node->base.width - NODE_BORDER_PAD_WIDTH(node);
-    remainingWidth -= !!(node->layoutFlags & OVERFLOW_VERTICAL_SCROLL) * scrollbarThickness;
 
     // ---------------------------------------------------------------------------------------
     // --- Expand widths of absolute elements if left and right distances are both defined ---
@@ -442,10 +431,9 @@ static void NU_GrowShrinkChildWidths(Node* node, float scrollbarThickness)
     }
 }
 
-static void NU_GrowShrinkChildHeights(Node* node, float scrollbarThickness)
+static void NU_GrowShrinkChildHeights(Node* node)
 {
     float remainingHeight = node->base.height - NODE_BORDER_PAD_HEIGHT(node);
-    remainingHeight -= !!(node->layoutFlags & OVERFLOW_HORIZONTAL_SCROLL) * scrollbarThickness;
 
     // ----------------------------------------------------------------------------------------
     // --- Expand heights of absolute elements if top and bottom distances are both defined ---
@@ -580,25 +568,25 @@ static void NU_GrowShrinkChildHeights(Node* node, float scrollbarThickness)
     }
 }
 
-static void NU_GrowShrinkWidths(BreadthFirstSearch* bfs, float scrollbarThickness)
+static void NU_GrowShrinkWidths(BreadthFirstSearch* bfs)
 {
     Node* node;
     while (BreadthFirstSearch_Next(bfs, &node)) {
         if (NodeStateHidden(node) || node->type == NU_TYPE_ROW || node->type == NU_TYPE_THEAD || node->type == NU_TYPE_TABLE) continue;
-        NU_GrowShrinkChildWidths(node, scrollbarThickness);
+        NU_GrowShrinkChildWidths(node);
     }
 }
 
-static void NU_GrowShrinkHeights(BreadthFirstSearch* bfs, float scrollbarThickness)
+static void NU_GrowShrinkHeights(BreadthFirstSearch* bfs)
 {
     Node* node;
     while (BreadthFirstSearch_Next(bfs, &node)) {
         if (NodeStateHidden(node) || node->type == NU_TYPE_TABLE) continue;
-        NU_GrowShrinkChildHeights(node, scrollbarThickness);
+        NU_GrowShrinkChildHeights(node);
     }
 }
 
-static void NU_CalculateTableColumnWidths(BreadthFirstSearch* bfs, DepthFirstSearch* dfs, float scrollbarThickness)
+static void NU_CalculateTableColumnWidths(BreadthFirstSearch* bfs, DepthFirstSearch* dfs)
 {
     Node* node;
     while(BreadthFirstSearch_Next(bfs, &node))
@@ -650,8 +638,8 @@ static void NU_CalculateTableColumnWidths(BreadthFirstSearch* bfs, DepthFirstSea
         // -----------------------------------------------
         // --- Apply widest column widths to all cells ---
         // -----------------------------------------------
-        float tableInnerWidth = NODE_INNER_WIDTH(node);
-        tableInnerWidth -= !!(node->layoutFlags & OVERFLOW_VERTICAL_SCROLL) * scrollbarThickness;
+        float32 scrollbarReserveWidth = V_SCROLLBAR_RESERVE_WIDTH(&GUI.stylesheet.scrollbarStyle, node);
+        float tableInnerWidth = NODE_INNER_WIDTH(node) - scrollbarReserveWidth;
         float remainingTableInnerWidth = tableInnerWidth;
         for (int k=0; k<columnWidthsCount; k++) { remainingTableInnerWidth -= columnWidths[k]; }
         float used_table_width = tableInnerWidth - remainingTableInnerWidth;
@@ -706,7 +694,7 @@ static void NU_CalculateTableColumnWidths(BreadthFirstSearch* bfs, DepthFirstSea
                 Node* dfsNode;
                 DepthFirstSearch_Reset(dfs, cell);
                 while(DepthFirstSearch_Next(dfs, &dfsNode)) {
-                    NU_GrowShrinkChildWidths(dfsNode, scrollbarThickness);
+                    NU_GrowShrinkChildWidths(dfsNode);
                 }
 
                 // Move to the next cell
@@ -735,8 +723,7 @@ static void NU_CalculateTableColumnWidths(BreadthFirstSearch* bfs, DepthFirstSea
             break;
         }
 
-        float finalTableWidth = finalTableInnerWidth + NODE_BORDER_PAD_WIDTH(node);
-        finalTableWidth += !!(node->layoutFlags & OVERFLOW_VERTICAL_SCROLL) * scrollbarThickness;
+        float finalTableWidth = finalTableInnerWidth + NODE_BORDER_PAD_WIDTH(node) - scrollbarReserveWidth;
         node->base.width = finalTableWidth;
     }
 }
@@ -763,11 +750,11 @@ static void NU_CalculateTextHeights(BreadthFirstSearch* bfs)
     }
 }
 
-static void NU_PositionChildrenHorizontally(Node* node, float scrollbarThickness)
+static void NU_PositionChildrenHorizontally(Node* node)
 {
     float xScrollOffset = 0.0f;
     if ((node->layoutFlags & (OVERFLOW_HORIZONTAL_SCROLL | OVERFLOW_HORIZONTAL_SCROLL_OVERLAY)) && NODE_CONTENTS_OVERFLOW_H(node)) {
-        xScrollOffset = COMPUTE_SCROLL_X_OFFSET(node);
+        xScrollOffset = COMPUTE_SCROLL_X_OFFSET(&GUI.stylesheet.scrollbarStyle, node);
     }
 
     // layout dir -> top to bottom
@@ -804,8 +791,7 @@ static void NU_PositionChildrenHorizontally(Node* node, float scrollbarThickness
     else
     {
         // calculate remaining width (optimise this by caching this value inside node's content width variable)
-        float remainingWidth = NODE_INNER_WIDTH(node);
-        remainingWidth -= !!(node->layoutFlags & OVERFLOW_VERTICAL_SCROLL) * scrollbarThickness;
+        float remainingWidth = NODE_INNER_WIDTH(node) - V_SCROLLBAR_RESERVE_WIDTH(&GUI.stylesheet.scrollbarStyle, node);
 
         int numChildrenAffectingWidth = 0;
         Node* child = node->firstChild;
@@ -850,7 +836,7 @@ static void NU_PositionChildrenHorizontally(Node* node, float scrollbarThickness
     }
 }
 
-static void NU_PositionChildrenVertically(Node* node, float scrollbarThickness)
+static void NU_PositionChildrenVertically(Node* node)
 {
     float yScrollOffset = 0.0f;
 
@@ -899,8 +885,7 @@ static void NU_PositionChildrenVertically(Node* node, float scrollbarThickness)
     else
     {
         // calculate remaining height (optimise this by caching this value inside node's content height variable)
-        float remainingHeight = NODE_INNER_HEIGHT(node);
-        remainingHeight -= !!(node->layoutFlags & OVERFLOW_HORIZONTAL_SCROLL) * scrollbarThickness;
+        float remainingHeight = NODE_INNER_HEIGHT(node) - H_SCROLLBAR_RESERVE_HEIGHT(&GUI.stylesheet.scrollbarStyle, node);
         int numChildrenAffectingHeight = 0;
         Node* child = node->firstChild;
         while(child) {
@@ -944,13 +929,13 @@ static void NU_PositionChildrenVertically(Node* node, float scrollbarThickness)
     }
 }
 
-static void NU_CalculatePositions(BreadthFirstSearch* bfs, float scrollbarThickness)
+static void NU_CalculatePositions(BreadthFirstSearch* bfs)
 {
     Node* node;
     while (BreadthFirstSearch_Next(bfs, &node)) {
         if (NodeStateHidden(node)) continue;
-        NU_PositionChildrenHorizontally(node, scrollbarThickness);
-        NU_PositionChildrenVertically(node, scrollbarThickness);
+        NU_PositionChildrenHorizontally(node);
+        NU_PositionChildrenVertically(node);
     }
 }
 
@@ -963,38 +948,34 @@ void NU_Layout()
     DepthFirstSearch_Reset(dfs, GUI.tree.root);
     BreadthFirstSearch_Reset(bfs, GUI.tree.root);
     ReverseBreadthFirstSearch_Reset(rbfs, GUI.tree.root);
-    Array_Clear(&GUI.layoutScrollAutoNodes);
 
-    // Primary iteration
-    NU_Prepass(bfs, &GUI.layoutScrollAutoNodes);
+    // Reset state
+    // inherit properties
+    // compute fit sizes
+    NU_Prepass(bfs);
+
+    // Propagate fit size widths to parents
+    // bottom up
     NU_PropagateChildWidthsToParents(rbfs);
-    NU_GrowShrinkWidths(bfs, 0.0f);
-    NU_CalculateTableColumnWidths(bfs, dfs, 0.0f);
+
+    // Grow / shrink child widths
+    // according to parent sizes
+    NU_GrowShrinkWidths(bfs);
+
+    // Special case for calculating table column widths
+    NU_CalculateTableColumnWidths(bfs, dfs);
+
+    // Special case for calculating text heights
+    // includes the effect of text wrapping
     NU_CalculateTextHeights(bfs);
+
+    // Propagate child heights to parents
     NU_PropagateChildHeightsToParents(rbfs);
-    NU_GrowShrinkHeights(bfs, 0.0f);
-    NU_CalculatePositions(bfs, 0.0f);
 
-    // Compute thumb-constrained track width
-    float trackWidth = V_SCROLLBAR_TRACK_WIDTH(&GUI.stylesheet.scrollbarStyle);
+    // Grow / shrink child heights
+    // according to parent sizes
+    NU_GrowShrinkHeights(bfs);
 
-    // SECOND PASS -> RECOMPUTE OVERFLOWED SCROLL BRANCHES
-    for (uint32 i=0; i<GUI.layoutScrollAutoNodes.size; i++)
-    {
-        Node* node = *(Node**)Array_Get(&GUI.layoutScrollAutoNodes, i);
-
-        // Recompute branch with scrollbar track included
-        if (NODE_CONTENTS_OVERFLOW_V(node)) {
-            BreadthFirstSearch_Reset(bfs, node);
-            ReverseBreadthFirstSearch_Reset(rbfs, node);
-            NU_Prepass(bfs, NULL);
-            NU_PropagateChildWidthsToParents(rbfs);
-            NU_GrowShrinkWidths(bfs, trackWidth);
-            NU_CalculateTableColumnWidths(bfs, dfs, trackWidth);
-            NU_CalculateTextHeights(bfs);
-            NU_PropagateChildHeightsToParents(rbfs);
-            NU_GrowShrinkHeights(bfs, trackWidth);
-            NU_CalculatePositions(bfs, trackWidth);
-        }
-    }
+    // Compute final positions
+    NU_CalculatePositions(bfs);
 }

@@ -1425,6 +1425,10 @@ void Stylesheet_ParseScrollThumbProperty(Stylesheet* ss, const enum StylesheetTo
                 ss->scrollbarStyle.thumbBackgroundR = color.r;
                 ss->scrollbarStyle.thumbBackgroundG = color.g;
                 ss->scrollbarStyle.thumbBackgroundB = color.b;
+                ss->scrollbarStyle.thumbBackgroundA = 255;
+            }
+            else if (stringEquals(text, "none")) {
+                ss->scrollbarStyle.thumbBackgroundA = 0;
             }
             break;
         case STYLE_BORDER_COLOUR_PROPERTY:
@@ -1432,6 +1436,10 @@ void Stylesheet_ParseScrollThumbProperty(Stylesheet* ss, const enum StylesheetTo
                 ss->scrollbarStyle.thumbBorderR = color.r;
                 ss->scrollbarStyle.thumbBorderG = color.g;
                 ss->scrollbarStyle.thumbBorderB = color.b;
+                ss->scrollbarStyle.thumbBorderA = 255;
+            }
+            else if (stringEquals(text, "none")) {
+                ss->scrollbarStyle.thumbBorderA = 0;
             }
             break;
         case STYLE_BORDER_WIDTH_PROPERTY:
@@ -1440,19 +1448,55 @@ void Stylesheet_ParseScrollThumbProperty(Stylesheet* ss, const enum StylesheetTo
                 ss->scrollbarStyle.thumbBorderBottom = property;
                 ss->scrollbarStyle.thumbBorderLeft   = property;
                 ss->scrollbarStyle.thumbBorderRight  = property;
+                ss->scrollbarStyle.thumbBorderHairlineFlags = 0;
+            }
+            else if (stringEquals(text, "hairline")) {
+                ss->scrollbarStyle.thumbBorderTop = 1;
+                ss->scrollbarStyle.thumbBorderBottom = 1;
+                ss->scrollbarStyle.thumbBorderLeft = 1;
+                ss->scrollbarStyle.thumbBorderRight = 1;
+                ss->scrollbarStyle.thumbBorderHairlineFlags |= (BORDER_TOP_HAIRLINE | BORDER_BOTTOM_HAIRLINE | BORDER_LEFT_HAIRLINE | BORDER_RIGHT_HAIRLINE);
             }
             break;
         case STYLE_BORDER_TOP_WIDTH_PROPERTY:
-            CStringToUint8(&ss->scrollbarStyle.thumbBorderTop, text); // 0 if parse fails
+            if (CStringToUint8(&property, text)) {
+                ss->scrollbarStyle.thumbBorderTop = property;
+                ss->scrollbarStyle.thumbBorderHairlineFlags &= ~(BORDER_TOP_HAIRLINE);
+            }
+            else if (stringEquals(text, "hairline")) {
+                ss->scrollbarStyle.thumbBorderTop = 1;
+                ss->scrollbarStyle.thumbBorderHairlineFlags |= BORDER_TOP_HAIRLINE;
+            }
             break;
         case STYLE_BORDER_BOTTOM_WIDTH_PROPERTY:
-            CStringToUint8(&ss->scrollbarStyle.thumbBorderBottom, text); // 0 if parse fails
+            if (CStringToUint8(&property, text)) {
+                ss->scrollbarStyle.thumbBorderBottom = property;
+                ss->scrollbarStyle.thumbBorderHairlineFlags &= ~(BORDER_BOTTOM_HAIRLINE);
+            }
+            else if (stringEquals(text, "hairline")) {
+                ss->scrollbarStyle.thumbBorderBottom = 1;
+                ss->scrollbarStyle.thumbBorderHairlineFlags |= BORDER_BOTTOM_HAIRLINE;
+            }
             break;
         case STYLE_BORDER_LEFT_WIDTH_PROPERTY:
-            CStringToUint8(&ss->scrollbarStyle.thumbBorderLeft, text); // 0 if parse fails
+            if (CStringToUint8(&property, text)) {
+                ss->scrollbarStyle.thumbBorderLeft = property;
+                ss->scrollbarStyle.thumbBorderHairlineFlags &= ~(BORDER_LEFT_HAIRLINE);
+            }
+            else if (stringEquals(text, "hairline")) {
+                ss->scrollbarStyle.thumbBorderLeft = 1;
+                ss->scrollbarStyle.thumbBorderHairlineFlags |= BORDER_LEFT_HAIRLINE;
+            }
             break;
         case STYLE_BORDER_RIGHT_WIDTH_PROPERTY:
-            CStringToUint8(&ss->scrollbarStyle.thumbBorderRight, text); // 0 if parse fails
+            if (CStringToUint8(&property, text)) {
+                ss->scrollbarStyle.thumbBorderRight = property;
+                ss->scrollbarStyle.thumbBorderHairlineFlags &= ~(BORDER_RIGHT_HAIRLINE);
+            }
+            else if (stringEquals(text, "hairline")) {
+                ss->scrollbarStyle.thumbBorderRight = 1;
+                ss->scrollbarStyle.thumbBorderHairlineFlags |= BORDER_RIGHT_HAIRLINE;
+            }
             break;
         case STYLE_BORDER_RADIUS_PROPERTY:
             if (CStringToUint8(&property, text)) {
@@ -1490,6 +1534,10 @@ void Stylesheet_ParseScrollTrackProperty(Stylesheet* ss, const enum StylesheetTo
                 ss->scrollbarStyle.trackBackgroundR = color.r;
                 ss->scrollbarStyle.trackBackgroundG = color.g;
                 ss->scrollbarStyle.trackBackgroundB = color.b;
+                ss->scrollbarStyle.trackBackgroundA = 255;
+            }
+            else if (stringEquals(text, "none")) {
+                ss->scrollbarStyle.trackBackgroundA = 0;
             }
             break;
         case STYLE_BORDER_COLOUR_PROPERTY:
@@ -1497,6 +1545,10 @@ void Stylesheet_ParseScrollTrackProperty(Stylesheet* ss, const enum StylesheetTo
                 ss->scrollbarStyle.trackBorderR = color.r;
                 ss->scrollbarStyle.trackBorderG = color.g;
                 ss->scrollbarStyle.trackBorderB = color.b;
+                ss->scrollbarStyle.trackBorderA = 255;
+            }
+            else if (stringEquals(text, "none")) {
+                ss->scrollbarStyle.trackBorderA = 0;
             }
             break;
         case STYLE_BORDER_WIDTH_PROPERTY:
@@ -1505,19 +1557,55 @@ void Stylesheet_ParseScrollTrackProperty(Stylesheet* ss, const enum StylesheetTo
                 ss->scrollbarStyle.trackBorderBottom = property;
                 ss->scrollbarStyle.trackBorderLeft   = property;
                 ss->scrollbarStyle.trackBorderRight  = property;
+                ss->scrollbarStyle.trackBorderHairlineFlags = 0;
+            }
+            else if (stringEquals(text, "hairline")) {
+                ss->scrollbarStyle.trackBorderTop = 1;
+                ss->scrollbarStyle.trackBorderBottom = 1;
+                ss->scrollbarStyle.trackBorderLeft = 1;
+                ss->scrollbarStyle.trackBorderBottom = 1;
+                ss->scrollbarStyle.trackBorderHairlineFlags |= (BORDER_TOP_HAIRLINE | BORDER_BOTTOM_HAIRLINE | BORDER_LEFT_HAIRLINE | BORDER_RIGHT_HAIRLINE);
             }
             break;
         case STYLE_BORDER_TOP_WIDTH_PROPERTY:
-            CStringToUint8(&ss->scrollbarStyle.trackBorderTop, text);
+            if (CStringToUint8(&property, text)) {
+                ss->scrollbarStyle.trackBorderTop = property;
+                ss->scrollbarStyle.trackBorderHairlineFlags &= ~(BORDER_TOP_HAIRLINE);
+            }
+            else if (stringEquals(text, "hairline")) {
+                ss->scrollbarStyle.trackBorderTop = 1;
+                ss->scrollbarStyle.trackBorderHairlineFlags |= BORDER_TOP_HAIRLINE;
+            }
             break;
         case STYLE_BORDER_BOTTOM_WIDTH_PROPERTY:
-            CStringToUint8(&ss->scrollbarStyle.trackBorderBottom, text);
+            if (CStringToUint8(&property, text)) {
+                ss->scrollbarStyle.trackBorderBottom = property;
+                ss->scrollbarStyle.trackBorderHairlineFlags &= ~(BORDER_BOTTOM_HAIRLINE);
+            }
+            else if (stringEquals(text, "hairline")) {
+                ss->scrollbarStyle.trackBorderBottom = 1;
+                ss->scrollbarStyle.trackBorderHairlineFlags |= BORDER_BOTTOM_HAIRLINE;
+            }
             break;
         case STYLE_BORDER_LEFT_WIDTH_PROPERTY:
-            CStringToUint8(&ss->scrollbarStyle.trackBorderLeft, text);
+            if (CStringToUint8(&property, text)) {
+                ss->scrollbarStyle.trackBorderLeft = property;
+                ss->scrollbarStyle.trackBorderHairlineFlags &= ~(BORDER_LEFT_HAIRLINE);
+            }
+            else if (stringEquals(text, "hairline")) {
+                ss->scrollbarStyle.trackBorderLeft = 1;
+                ss->scrollbarStyle.trackBorderHairlineFlags |= BORDER_LEFT_HAIRLINE;
+            }
             break;
         case STYLE_BORDER_RIGHT_WIDTH_PROPERTY:
-            CStringToUint8(&ss->scrollbarStyle.trackBorderRight, text);
+            if (CStringToUint8(&property, text)) {
+                ss->scrollbarStyle.trackBorderRight = property;
+                ss->scrollbarStyle.trackBorderHairlineFlags &= ~(BORDER_RIGHT_HAIRLINE);
+            }
+            else if (stringEquals(text, "hairline")) {
+                ss->scrollbarStyle.trackBorderRight = 1;
+                ss->scrollbarStyle.trackBorderHairlineFlags |= BORDER_RIGHT_HAIRLINE;
+            }
             break;
         case STYLE_BORDER_RADIUS_PROPERTY:
             if (CStringToUint8(&property, text)) {

@@ -150,6 +150,10 @@ void AddTextInputRenderData(Node* node, ClipBounds* clip, float dpiScale, Array*
         renderData->clipRadiusTopRight = 0;
         renderData->clipRadiusBottomLeft = 0;
         renderData->clipRadiusBottomRight = 0;
+        renderData->clipRadiusRectTop = 0;
+        renderData->clipRadiusRectBottom = 0;
+        renderData->clipRadiusRectLeft = 0;
+        renderData->clipRadiusRectRight = 0;
     }
 
     // Add cursor rect
@@ -187,6 +191,10 @@ void AddTextInputRenderData(Node* node, ClipBounds* clip, float dpiScale, Array*
         renderData->clipRadiusTopRight = 0;
         renderData->clipRadiusBottomLeft = 0;
         renderData->clipRadiusBottomRight = 0;
+        renderData->clipRadiusRectTop = 0;
+        renderData->clipRadiusRectBottom = 0;
+        renderData->clipRadiusRectLeft = 0;
+        renderData->clipRadiusRectRight = 0;
     }
 }
 
@@ -254,6 +262,14 @@ void Add_NodeRectRenderData(
         renderData->clipRadiusTopRight = clip->radiusTR;
         renderData->clipRadiusBottomLeft = clip->radiusBL;
         renderData->clipRadiusBottomRight = clip->radiusBR;
+        renderData->clipRadiusRectTop = clip->radiusRectTop;
+        renderData->clipRadiusRectBottom = clip->radiusRectBottom;
+        renderData->clipRadiusRectLeft = clip->radiusRectLeft;
+        renderData->clipRadiusRectRight = clip->radiusRectRight;
+        renderData->clipRadiusRectBorderTop = clip->radiusRectBorderTop;
+        renderData->clipRadiusRectBorderBottom = clip->radiusRectBorderBottom;
+        renderData->clipRadiusRectBorderLeft = clip->radiusRectBorderLeft;
+        renderData->clipRadiusRectBorderRight = clip->radiusRectBorderRight;
     }
     else {
         renderData->clipTop = 0;
@@ -264,6 +280,14 @@ void Add_NodeRectRenderData(
         renderData->clipRadiusTopRight = 0;
         renderData->clipRadiusBottomLeft = 0;
         renderData->clipRadiusBottomRight = 0;
+        renderData->clipRadiusRectTop = 0;
+        renderData->clipRadiusRectBottom = 0;
+        renderData->clipRadiusRectLeft = 0;
+        renderData->clipRadiusRectRight = 0;
+        renderData->clipRadiusRectBorderTop = 0;
+        renderData->clipRadiusRectBorderBottom = 0;
+        renderData->clipRadiusRectBorderLeft = 0;
+        renderData->clipRadiusRectBorderRight = 0;
     }
 }
 
@@ -547,6 +571,17 @@ void NU_GenerateDrawlists()
                     if (clipEnabledH) {
                         clip->left   = max(child->base.x, nodeInnerX);
                         clip->right  = min(child->base.x + child->base.width, nodeInnerX + nodeInnerWidth - V_SCROLLBAR_RESERVE_WIDTH(&GUI.stylesheet.scrollbarStyle, node));
+                    }
+                    if (clipEnabledV || clipEnabledH)
+                    {
+                        clip->radiusRectTop    = node->base.y;
+                        clip->radiusRectBottom = node->base.y + node->base.height;
+                        clip->radiusRectLeft   = node->base.x;
+                        clip->radiusRectRight  = node->base.x + node->base.width;
+                        clip->radiusTL = node->base.borderRadiusTl;
+                        clip->radiusTR = node->base.borderRadiusTr;
+                        clip->radiusBL = node->base.borderRadiusBl;
+                        clip->radiusBR = node->base.borderRadiusBr;
                     }
 
                     // If parent is also clipped -> merge clips (stack clipping behaviour)
@@ -928,14 +963,22 @@ void NU_Draw()
                 renderData->v0 = imageView->v0;
                 renderData->u1 = imageView->u1;
                 renderData->v1 = imageView->v1;
-                renderData->clipTop = 0;
-                renderData->clipBottom = 16000;
-                renderData->clipLeft = 0;
-                renderData->clipRight = 16000;
-                renderData->clipRadiusTopLeft = 0;
-                renderData->clipRadiusTopRight = 0;
-                renderData->clipRadiusBottomLeft = 0;
-                renderData->clipRadiusBottomRight = 0;
+                renderData->clipTop = node->base.y + NODE_BORDER_TOP(node) + node->base.padTop;
+                renderData->clipBottom = node->base.y + node->base.height - NODE_BORDER_BOTTOM(node) - node->base.padBottom;
+                renderData->clipLeft = node->base.x + NODE_BORDER_LEFT(node) + node->base.padLeft;
+                renderData->clipRight = node->base.x + node->base.width - NODE_BORDER_RIGHT(node) - node->base.padRight;
+                renderData->clipRadiusTopLeft = node->base.borderRadiusTl;
+                renderData->clipRadiusTopRight = node->base.borderRadiusTr;
+                renderData->clipRadiusBottomLeft = node->base.borderRadiusBl;
+                renderData->clipRadiusBottomRight = node->base.borderRadiusBr;
+                renderData->clipRadiusRectTop = node->base.y;
+                renderData->clipRadiusRectBottom = node->base.y + node->base.height;
+                renderData->clipRadiusRectLeft = node->base.x;
+                renderData->clipRadiusRectRight = node->base.x + node->base.width;
+                renderData->clipRadiusRectBorderTop = NODE_BORDER_TOP(node);
+                renderData->clipRadiusRectBorderBottom = NODE_BORDER_BOTTOM(node);
+                renderData->clipRadiusRectBorderLeft = NODE_BORDER_LEFT(node);
+                renderData->clipRadiusRectBorderRight = NODE_BORDER_RIGHT(node);
                 renderData->textureIndex = groupImageIndex;
                 renderData->filter = node->special.image.filter;
                 renderData->repeat = node->special.image.repeat;
@@ -993,6 +1036,10 @@ void NU_Draw()
                 innerClip.radiusTR = 0;
                 innerClip.radiusBL = 0;
                 innerClip.radiusBR = 0;
+                innerClip.radiusRectTop = 0;
+                innerClip.radiusRectBottom = 0;
+                innerClip.radiusRectLeft = 0;
+                innerClip.radiusRectRight = 0;
                 Array* clippedTextRenderData = Array_Get(&GUI.perFontClippedTextRenderData, node->fontIdx);
                 AddTextInputRenderData(node, &innerClip, dpiScale, clippedTextRenderData, &GUI.borderRectsRenderData);
             }
@@ -1022,10 +1069,10 @@ void NU_Draw()
                 renderData->clipBottom = clip->bottom;
                 renderData->clipLeft = clip->left;
                 renderData->clipRight = clip->right;
-                renderData->clipRadiusTopLeft = clip->radiusTL;
-                renderData->clipRadiusTopRight = clip->radiusBR;
-                renderData->clipRadiusBottomLeft = clip->radiusTL;
-                renderData->clipRadiusBottomRight = clip->radiusBR;
+                renderData->clipTop = node->base.y + NODE_BORDER_TOP(node) + node->base.padTop;
+                renderData->clipBottom = node->base.y + node->base.height - NODE_BORDER_BOTTOM(node) - node->base.padBottom;
+                renderData->clipLeft = node->base.x + NODE_BORDER_LEFT(node) + node->base.padLeft;
+                renderData->clipRight = node->base.x + node->base.width - NODE_BORDER_RIGHT(node) - node->base.padRight;
                 renderData->textureIndex = groupImageIndex;
                 renderData->filter = node->special.image.filter;
                 renderData->repeat = node->special.image.repeat;

@@ -6,16 +6,21 @@ layout(location = 2) in vec2 iSize;
 layout(location = 3) in vec4 iUV;
 layout(location = 4) in uint iClipTopBottom;   // low 16 = top,  high 16 = bottom
 layout(location = 5) in uint iClipLeftRight;   // low 16 = left, high 16 = right
-layout(location = 6) in uint iClipRadii;       // bits 0-7=TL, 8-15=TR, 16-23=BL, 24-31=BR
-layout(location = 7) in uint iModes;           // bits 0-7=textureIndex, 8-15=filter, 16-23=repeat
+layout(location = 6) in uint iClipRadiusRectTopBottom;   // low 16 = top, high 16 = bottom
+layout(location = 7) in uint iClipRadiusRectLeftRight;   // low 16 = left, high 16 = right
+layout(location = 8) in vec4 iClipRadiusRectBorder;
+layout(location = 9) in uint iClipRadii;       // bits 0-7=TL, 8-15=TR, 16-23=BL, 24-31=BR
+layout(location = 10) in uint iModes;           // bits 0-7=textureIndex, 8-15=filter, 16-23=repeat
 
 layout(location = 0) out vec2 vUV;
 layout(location = 1) out vec2 vScreenPos;
 layout(location = 2) flat out vec4 vClipRect;   // x=left, y=top, z=right, w=bottom
-layout(location = 3) flat out vec4 vClipRadii;  // x=TL, y=TR, z=BL, w=BR
-layout(location = 4) flat out uint vTextureIndex;
-layout(location = 5) flat out uint vFilterMode;
-layout(location = 6) flat out uint vRepeatMode;
+layout(location = 3) flat out vec4 vClipRadiusRect;  // x=left, y=top, z=right, w=bottom
+layout(location = 4) flat out vec4 vClipRadiusRectBorder;
+layout(location = 5) flat out vec4 vClipRadii;  // x=TL, y=TR, z=BL, w=BR
+layout(location = 6) flat out uint vTextureIndex;
+layout(location = 7) flat out uint vFilterMode;
+layout(location = 8) flat out uint vRepeatMode;
 
 layout(push_constant) uniform PushConstants {
     float uScreenWidth;
@@ -48,6 +53,12 @@ void main()
     float cLeft   = float( iClipLeftRight        & 0xFFFFu);
     float cRight  = float((iClipLeftRight >> 16) & 0xFFFFu);
     vClipRect = vec4(cLeft, cTop, cRight, cBottom) * pc.dpiScale;
+    float cRadiusRectTop    = float( iClipRadiusRectTopBottom        & 0xFFFFu);
+    float cRadiusRectBottom = float((iClipRadiusRectTopBottom >> 16) & 0xFFFFu);
+    float cRadiusRectLeft   = float( iClipRadiusRectLeftRight        & 0xFFFFu);
+    float cRadiusRectRight  = float((iClipRadiusRectLeftRight >> 16) & 0xFFFFu);
+    vClipRadiusRect = vec4(cRadiusRectLeft, cRadiusRectTop, cRadiusRectRight, cRadiusRectBottom) * pc.dpiScale;
+    vClipRadiusRectBorder = floor(iClipRadiusRectBorder * pc.dpiScale);
     vClipRadii = vec4(
         float( iClipRadii        & 0xFFu),
         float((iClipRadii >>  8) & 0xFFu),

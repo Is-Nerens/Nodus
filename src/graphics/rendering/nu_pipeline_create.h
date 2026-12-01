@@ -117,7 +117,7 @@ int NU_CreateBorderRectPipeline(DisplayManager* dm, NuPipeline* pipeline, bool M
     bindings[1].binding   = 1;
     bindings[1].stride    = sizeof(BorderRectRenderData);
     bindings[1].inputRate = VK_VERTEX_INPUT_RATE_INSTANCE;
-    VkVertexInputAttributeDescription attrs[10] = {0};
+    VkVertexInputAttributeDescription attrs[9] = {0};
 
     attrs[0].location = 0;   // aQuad
     attrs[0].binding  = 0;
@@ -164,16 +164,11 @@ int NU_CreateBorderRectPipeline(DisplayManager* dm, NuPipeline* pipeline, bool M
     attrs[8].format   = VK_FORMAT_R32_UINT;
     attrs[8].offset   = offsetof(BorderRectRenderData, clipLeft);
 
-    attrs[9].location = 9;   // 4 x uint8 radii
-    attrs[9].binding  = 1;
-    attrs[9].format   = VK_FORMAT_R32_UINT;
-    attrs[9].offset   = offsetof(BorderRectRenderData, clipRadiusTopLeft);
-
     VkPipelineVertexInputStateCreateInfo vis = {0};
     vis.sType                           = VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO;
     vis.vertexBindingDescriptionCount   = 2;
     vis.pVertexBindingDescriptions      = bindings;
-    vis.vertexAttributeDescriptionCount = 10;
+    vis.vertexAttributeDescriptionCount = 9;
     vis.pVertexAttributeDescriptions    = attrs;
 
     // Input assembly
@@ -341,7 +336,7 @@ int NU_CreateImagePipeline(DisplayManager* displayManager, NuPipeline* pipeline,
     bindings[1].stride    = sizeof(ImageRenderData);
     bindings[1].inputRate = VK_VERTEX_INPUT_RATE_INSTANCE;
 
-    VkVertexInputAttributeDescription attrs[8] = {0};
+    VkVertexInputAttributeDescription attrs[7] = {0};
 
     attrs[0].location = 0;   // aQuad
     attrs[0].binding  = 0;
@@ -373,21 +368,16 @@ int NU_CreateImagePipeline(DisplayManager* displayManager, NuPipeline* pipeline,
     attrs[5].format   = VK_FORMAT_R32_UINT;
     attrs[5].offset   = offsetof(ImageRenderData, clipLeft);
 
-    attrs[6].location = 6;   // 4 x uint8 radii
+    attrs[6].location = 6;   // textureIndex | filter | repeat (packed in u8s)
     attrs[6].binding  = 1;
     attrs[6].format   = VK_FORMAT_R32_UINT;
-    attrs[6].offset   = offsetof(ImageRenderData, clipRadiusTopLeft);
-
-    attrs[7].location = 7;   // textureIndex | filter | repeat (packed in u8s)
-    attrs[7].binding  = 1;
-    attrs[7].format   = VK_FORMAT_R32_UINT;
-    attrs[7].offset   = offsetof(ImageRenderData, textureIndex);
+    attrs[6].offset   = offsetof(ImageRenderData, textureIndex);
 
     VkPipelineVertexInputStateCreateInfo vis = {0};
     vis.sType                           = VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO;
     vis.vertexBindingDescriptionCount   = 2;
     vis.pVertexBindingDescriptions      = bindings;
-    vis.vertexAttributeDescriptionCount = 8;
+    vis.vertexAttributeDescriptionCount = 7;
     vis.pVertexAttributeDescriptions    = attrs;
 
     // ---- Input assembly ----

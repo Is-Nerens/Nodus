@@ -221,6 +221,14 @@ typedef struct ClipBounds
     float32 bottom;
     float32 left;
     float32 right;
+    float32 radiusRectTop;
+    float32 radiusRectBottom;
+    float32 radiusRectLeft;
+    float32 radiusRectRight;
+    float32 radiusRectBorderTop;
+    float32 radiusRectBorderBottom;
+    float32 radiusRectBorderLeft;
+    float32 radiusRectBorderRight;
     uint8 radiusTL;
     uint8 radiusTR;
     uint8 radiusBL;

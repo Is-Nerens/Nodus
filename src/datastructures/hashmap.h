@@ -196,7 +196,7 @@ void* Hashmap_Get(Hashmap* hmap, void* key)
 void Hashmap_Set(Hashmap* hmap, void* key, void* value)
 {
     // Resize if surpassed max load factor
-    if ((float)hmap->itemCount / (float)hmap->capacity > 0.5f) {
+    if ((float)hmap->itemCount / (float)hmap->capacity > 0.7f) {
         HashmapResize(hmap);
     }
 

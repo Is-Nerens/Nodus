@@ -75,8 +75,6 @@ void NU_Parse_Property(const enum NU_XML_TOKEN token, Node* currentNode, char* p
             // Create a dummy style item for thsi id and make the mapping
             if (!styleIndexGet) {
                 StyleItem* dummyItem = Array_PushEmptyZero(&GUI.stylesheet.items);
-                dummyItem->nextVariationIndex = -1;
-                dummyItem->screenQueryIndex = -1;
                 dummyItem->hoverPseudoItemIndex = -1;
                 dummyItem->pressPseudoItemIndex = -1;
                 dummyItem->focusPseudoItemIndex = -1;

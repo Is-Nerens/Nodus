@@ -83,6 +83,33 @@ void Stylesheet_OverwriteStyleItem(StyleItem* item, StyleItem* overwriter)
     item->fontIdx = item->fontIdx * !(overwriter->propertyFlags & PROPERTY_FLAG_FONT) + overwriter->fontIdx  * !!(overwriter->propertyFlags & PROPERTY_FLAG_FONT);
 }
 
+void Stylesheet_ApplyBaseThumbStylesToThumbPseudo(StylesheetScrollThumbStyle* baseThumb, StylesheetScrollThumbStyle* pseudoThumb)
+{
+    uint16 overwriteFlags = ~pseudoThumb->styleFlags;
+    if (overwriteFlags & SCROLLBAR_THUMB_STYLE_FLAG_MIN_LENGTH) pseudoThumb->thumbMinLength = baseThumb->thumbMinLength;
+    if (overwriteFlags & SCROLLBAR_THUMB_STYLE_FLAG_THICKNESS) pseudoThumb->thumbThickness = baseThumb->thumbThickness;
+    if (overwriteFlags & SCROLLBAR_THUMB_STYLE_FLAG_BORDER_TOP) pseudoThumb->thumbBorderTop = baseThumb->thumbBorderTop;
+    if (overwriteFlags & SCROLLBAR_THUMB_STYLE_FLAG_BORDER_BOTTOM) pseudoThumb->thumbBorderBottom = baseThumb->thumbBorderBottom;
+    if (overwriteFlags & SCROLLBAR_THUMB_STYLE_FLAG_BORDER_LEFT) pseudoThumb->thumbBorderLeft = baseThumb->thumbBorderLeft;
+    if (overwriteFlags & SCROLLBAR_THUMB_STYLE_FLAG_BORDER_RIGHT) pseudoThumb->thumbBorderRight = baseThumb->thumbBorderRight;
+    if (overwriteFlags & SCROLLBAR_THUMB_STYLE_FLAG_BORDER_RADIUS_TL) pseudoThumb->thumbBorderRadiusTl = baseThumb->thumbBorderRadiusTl;
+    if (overwriteFlags & SCROLLBAR_THUMB_STYLE_FLAG_BORDER_RADIUS_TR) pseudoThumb->thumbBorderRadiusTr = baseThumb->thumbBorderRadiusTr;
+    if (overwriteFlags & SCROLLBAR_THUMB_STYLE_FLAG_BORDER_RADIUS_BL) pseudoThumb->thumbBorderRadiusBl = baseThumb->thumbBorderRadiusBl;
+    if (overwriteFlags & SCROLLBAR_THUMB_STYLE_FLAG_BORDER_RADIUS_BR) pseudoThumb->thumbBorderRadiusBr = baseThumb->thumbBorderRadiusBr;
+    if (overwriteFlags & SCROLLBAR_THUMB_STYLE_FLAG_BACKGROUND) {
+        pseudoThumb->thumbBackgroundR = baseThumb->thumbBackgroundR;
+        pseudoThumb->thumbBackgroundG = baseThumb->thumbBackgroundG;
+        pseudoThumb->thumbBackgroundB = baseThumb->thumbBackgroundB;
+        pseudoThumb->thumbBackgroundA = baseThumb->thumbBackgroundA;
+    }
+    if (overwriteFlags & SCROLLBAR_THUMB_STYLE_FLAG_BORDER_COLOUR) {
+        pseudoThumb->thumbBorderR = baseThumb->thumbBorderR;
+        pseudoThumb->thumbBorderG = baseThumb->thumbBorderG;
+        pseudoThumb->thumbBorderB = baseThumb->thumbBorderB;
+        pseudoThumb->thumbBorderA = baseThumb->thumbBorderA;
+    }
+}
+
 static bool Stylesheet_ParseHexcode(const char* hexcode, uint32 length, NuColor* result)
 {
     if (!hexcode || !result) return false;
@@ -1260,7 +1287,6 @@ int Stylesheet_ParseVariables(char* src, TokenArray* tokens, Stylesheet* ss, Arr
                 StylesheetVariable newVar;
                 newVar.type = STYLESHEET_VARIABLE_DTYPE_UNKNOWN;
                 newVar.value = 0;
-                newVar.nextVariationIndex = -1;
                 Stylesheet_ParseVariable(ss, valText, valTextRef->len, &newVar.value, &newVar.type);
 
                 // Variable exists -> overwrite value
@@ -1288,123 +1314,12 @@ int Stylesheet_ParseVariables(char* src, TokenArray* tokens, Stylesheet* ss, Arr
     return 1;
 }
 
-int Stylesheet_ParseScreenQueries(char* src, TokenArray* tokens, Stylesheet* ss, Array* textRefs, LinearStringmap* variableMap)
-{
-    StylesheetScreenQuery* screenQuery = NULL;
-    int inScreenQuerySelector = 0;
-    int i = 0;
-
-    while(i < tokens->size)
-    {
-        const enum StylesheetToken token = TokenArray_Get(tokens, i);
-
-        if (token == STYLE_SCREEN_SELECTOR) {
-
-            if (!AssertScreenSelectorGrammar(tokens, i)) return 0;
-
-            enum StylesheetToken comparatorToken = TokenArray_Get(tokens, i+1);
-            enum StylesheetToken screenWidthToken = TokenArray_Get(tokens, i+2);
-
-            // Get screen width text ref
-            StyleTextRef* textRef = Stylesheet_BinarySearchTextRef(textRefs, i+2);
-            const char* text = &src[textRef->srcIndex];
-            int screenWidth;
-            if (CStringToInt32(&screenWidth, text)) {
-
-                // Add screen query
-                screenQuery = Array_PushEmpty(&ss->screenQueries);
-                screenQuery->screenWidth = screenWidth;
-                screenQuery->comparator = comparatorToken;
-            }
-            else {
-                char errMessage[256];
-                snprintf(errMessage, sizeof(errMessage), "<CSS Error> Expected screen width (int), got \"%s\" ','", text);
-                ErrorSystem_AddError(&GUI.errorSystem, errMessage);
-                return 0;
-            }
-
-            inScreenQuerySelector = 1;
-            i += 4; continue;
-        }
-        else if (token == STYLE_VARIABLE_NAME && inScreenQuerySelector) {
-
-            if (!AssertVariableAssignmentGrammar(tokens, i)) return 0;
-
-            // Use binary search to find the desired text refs
-            StyleTextRef* varNameTextRef = Stylesheet_BinarySearchTextRef(textRefs, i);
-            StyleTextRef* valTextRef = Stylesheet_BinarySearchTextRef(textRefs, i+2);
-
-            // If text ref -> parse variable
-            if (varNameTextRef && valTextRef) {
-
-                // Get variable name
-                char* varName = &src[varNameTextRef->srcIndex];
-                char* valText = &src[valTextRef->srcIndex];
-
-                // Get existing variable index
-                int* existingVarIndex = LinearStringmap_Get(variableMap, varName);
-                if (existingVarIndex)
-                {
-                    int screenQueryIndex = ss->screenQueries.size - 1;
-                    StylesheetVariable* variable = Array_Get(&ss->variables, *existingVarIndex);
-
-                    // Walk to the end of the variable chain
-                    while (variable->nextVariationIndex != -1) {
-                        variable = Array_Get(&ss->variables, variable->nextVariationIndex);
-                    }
-
-                    // Variable variation appeared previously in this @screen -> overwrite it
-                    if (variable->screenQueryIndex == screenQueryIndex) {
-                        Stylesheet_ParseVariable(ss, valText, valTextRef->len, &variable->value, &variable->type);
-                    }
-                    // Create new variable variation
-                    else {
-                        // Parse property into variable
-                        StylesheetVariable newVar;
-                        newVar.type = STYLESHEET_VARIABLE_DTYPE_UNKNOWN;
-                        newVar.value = 0;
-                        newVar.nextVariationIndex = -1;
-                        newVar.screenQueryIndex = screenQueryIndex;
-                        Stylesheet_ParseVariable(ss, valText, valTextRef->len, &newVar.value, &newVar.type);
-
-                        // Add new variable to the variation chain
-                        Array_Push(&ss->variables, &newVar);
-                        int newVarIndex = ss->variables.size - 1;
-                        variable->nextVariationIndex = newVarIndex;
-                    }
-                }
-                // Variable not initialised (not found in @var) -> error
-                else {
-                    char errMessage[256];
-                    snprintf(errMessage, sizeof(errMessage), "<CSS Error> Variable \"%s\" uninitialised! Add this variable to @var','", varName);
-                    ErrorSystem_AddError(&GUI.errorSystem, errMessage);
-                    return 0;
-                }
-            }
-            i += 3; continue; // ^
-        }
-        else if (token == STYLE_SELECTOR_CLOSE_BRACE)  {
-            inScreenQuerySelector = 0; // Exit @var selector
-        }
-        i += 1;
-    }
-    return 1;
-}
-
 void Stylesheet_ParseScrollbarProperty(Stylesheet* ss, const enum StylesheetToken token, const char* text)
 {
-    uint8 property;
-    switch (token)
-    {
-        case STYLE_SCROLLBAR_OVERLAY:
-            if (stringEquals(text, "true")) ss->scrollbarStyle.overlay = true;
-            else if (stringEquals(text, "false")) ss->scrollbarStyle.overlay = false;
-            break;
-        default: break;
-    }
+    return;
 }
 
-void Stylesheet_ParseScrollThumbProperty(Stylesheet* ss, const enum StylesheetToken token, const char* text, int textLen)
+void Stylesheet_ParseScrollThumbProperty(struct StylesheetScrollThumbStyle* thumb, const enum StylesheetToken token, const char* text, int textLen)
 {
     uint8 property;
     NuColor color;
@@ -1412,111 +1327,147 @@ void Stylesheet_ParseScrollThumbProperty(Stylesheet* ss, const enum StylesheetTo
     {
         case STYLE_SCROLL_THUMB_THICKNESS:
             if (CStringToUint8(&property, text)) {
-                ss->scrollbarStyle.thumbThickness = property;
+                thumb->thumbThickness = property;
+                thumb->styleFlags |= SCROLLBAR_THUMB_STYLE_FLAG_THICKNESS;
             }
             break;
         case STYLE_SCROLL_THUMB_MIN_LENGTH:
             if (CStringToUint8(&property, text)) {
-                ss->scrollbarStyle.thumbMinLength = property;
+                thumb->thumbMinLength = property;
+                thumb->styleFlags |= SCROLLBAR_THUMB_STYLE_FLAG_MIN_LENGTH;
             }
             break;
         case STYLE_BACKGROUND_COLOUR_PROPERTY:
             if (Stylesheet_ParseHexcode(text, textLen, &color)) {
-                ss->scrollbarStyle.thumbBackgroundR = color.r;
-                ss->scrollbarStyle.thumbBackgroundG = color.g;
-                ss->scrollbarStyle.thumbBackgroundB = color.b;
-                ss->scrollbarStyle.thumbBackgroundA = 255;
+                thumb->thumbBackgroundR = color.r;
+                thumb->thumbBackgroundG = color.g;
+                thumb->thumbBackgroundB = color.b;
+                thumb->thumbBackgroundA = 255;
+                thumb->styleFlags |= SCROLLBAR_THUMB_STYLE_FLAG_BACKGROUND;
             }
             else if (stringEquals(text, "none")) {
-                ss->scrollbarStyle.thumbBackgroundA = 0;
+                thumb->thumbBackgroundA = 0;
+                thumb->styleFlags |= SCROLLBAR_THUMB_STYLE_FLAG_BACKGROUND;
             }
             break;
         case STYLE_BORDER_COLOUR_PROPERTY:
             if (Stylesheet_ParseHexcode(text, textLen, &color)) {
-                ss->scrollbarStyle.thumbBorderR = color.r;
-                ss->scrollbarStyle.thumbBorderG = color.g;
-                ss->scrollbarStyle.thumbBorderB = color.b;
-                ss->scrollbarStyle.thumbBorderA = 255;
+                thumb->thumbBorderR = color.r;
+                thumb->thumbBorderG = color.g;
+                thumb->thumbBorderB = color.b;
+                thumb->thumbBorderA = 255;
+                thumb->styleFlags |= SCROLLBAR_THUMB_STYLE_FLAG_BORDER_COLOUR;
             }
             else if (stringEquals(text, "none")) {
-                ss->scrollbarStyle.thumbBorderA = 0;
+                thumb->thumbBorderA = 0;
+                thumb->styleFlags |= SCROLLBAR_THUMB_STYLE_FLAG_BORDER_COLOUR;
             }
             break;
         case STYLE_BORDER_WIDTH_PROPERTY:
             if (CStringToUint8(&property, text)) {
-                ss->scrollbarStyle.thumbBorderTop    = property;
-                ss->scrollbarStyle.thumbBorderBottom = property;
-                ss->scrollbarStyle.thumbBorderLeft   = property;
-                ss->scrollbarStyle.thumbBorderRight  = property;
-                ss->scrollbarStyle.thumbBorderHairlineFlags = 0;
+                thumb->thumbBorderTop    = property;
+                thumb->thumbBorderBottom = property;
+                thumb->thumbBorderLeft   = property;
+                thumb->thumbBorderRight  = property;
+                thumb->thumbBorderHairlineFlags = 0;
+                thumb->styleFlags |= (
+                    SCROLLBAR_THUMB_STYLE_FLAG_BORDER_TOP |
+                    SCROLLBAR_THUMB_STYLE_FLAG_BORDER_BOTTOM |
+                    SCROLLBAR_THUMB_STYLE_FLAG_BORDER_LEFT |
+                    SCROLLBAR_THUMB_STYLE_FLAG_BORDER_RIGHT
+                );
             }
             else if (stringEquals(text, "hairline")) {
-                ss->scrollbarStyle.thumbBorderTop = 1;
-                ss->scrollbarStyle.thumbBorderBottom = 1;
-                ss->scrollbarStyle.thumbBorderLeft = 1;
-                ss->scrollbarStyle.thumbBorderRight = 1;
-                ss->scrollbarStyle.thumbBorderHairlineFlags |= (BORDER_TOP_HAIRLINE | BORDER_BOTTOM_HAIRLINE | BORDER_LEFT_HAIRLINE | BORDER_RIGHT_HAIRLINE);
+                thumb->thumbBorderTop = 1;
+                thumb->thumbBorderBottom = 1;
+                thumb->thumbBorderLeft = 1;
+                thumb->thumbBorderRight = 1;
+                thumb->thumbBorderHairlineFlags |= (BORDER_TOP_HAIRLINE | BORDER_BOTTOM_HAIRLINE | BORDER_LEFT_HAIRLINE | BORDER_RIGHT_HAIRLINE);
+                thumb->styleFlags |= (
+                    SCROLLBAR_THUMB_STYLE_FLAG_BORDER_TOP |
+                    SCROLLBAR_THUMB_STYLE_FLAG_BORDER_BOTTOM |
+                    SCROLLBAR_THUMB_STYLE_FLAG_BORDER_LEFT |
+                    SCROLLBAR_THUMB_STYLE_FLAG_BORDER_RIGHT
+                );
             }
             break;
         case STYLE_BORDER_TOP_WIDTH_PROPERTY:
             if (CStringToUint8(&property, text)) {
-                ss->scrollbarStyle.thumbBorderTop = property;
-                ss->scrollbarStyle.thumbBorderHairlineFlags &= ~(BORDER_TOP_HAIRLINE);
+                thumb->thumbBorderTop = property;
+                thumb->thumbBorderHairlineFlags &= ~(BORDER_TOP_HAIRLINE);
+                thumb->styleFlags |= SCROLLBAR_THUMB_STYLE_FLAG_BORDER_TOP;
             }
             else if (stringEquals(text, "hairline")) {
-                ss->scrollbarStyle.thumbBorderTop = 1;
-                ss->scrollbarStyle.thumbBorderHairlineFlags |= BORDER_TOP_HAIRLINE;
+                thumb->thumbBorderTop = 1;
+                thumb->thumbBorderHairlineFlags |= BORDER_TOP_HAIRLINE;
+                thumb->styleFlags |= SCROLLBAR_THUMB_STYLE_FLAG_BORDER_TOP;
             }
             break;
         case STYLE_BORDER_BOTTOM_WIDTH_PROPERTY:
             if (CStringToUint8(&property, text)) {
-                ss->scrollbarStyle.thumbBorderBottom = property;
-                ss->scrollbarStyle.thumbBorderHairlineFlags &= ~(BORDER_BOTTOM_HAIRLINE);
+                thumb->thumbBorderBottom = property;
+                thumb->thumbBorderHairlineFlags &= ~(BORDER_BOTTOM_HAIRLINE);
+                thumb->styleFlags |= SCROLLBAR_THUMB_STYLE_FLAG_BORDER_BOTTOM;
             }
             else if (stringEquals(text, "hairline")) {
-                ss->scrollbarStyle.thumbBorderBottom = 1;
-                ss->scrollbarStyle.thumbBorderHairlineFlags |= BORDER_BOTTOM_HAIRLINE;
+                thumb->thumbBorderBottom = 1;
+                thumb->thumbBorderHairlineFlags |= BORDER_BOTTOM_HAIRLINE;
+                thumb->styleFlags |= SCROLLBAR_THUMB_STYLE_FLAG_BORDER_BOTTOM;
             }
             break;
         case STYLE_BORDER_LEFT_WIDTH_PROPERTY:
             if (CStringToUint8(&property, text)) {
-                ss->scrollbarStyle.thumbBorderLeft = property;
-                ss->scrollbarStyle.thumbBorderHairlineFlags &= ~(BORDER_LEFT_HAIRLINE);
+                thumb->thumbBorderLeft = property;
+                thumb->thumbBorderHairlineFlags &= ~(BORDER_LEFT_HAIRLINE);
+                thumb->styleFlags |= SCROLLBAR_THUMB_STYLE_FLAG_BORDER_LEFT;
             }
             else if (stringEquals(text, "hairline")) {
-                ss->scrollbarStyle.thumbBorderLeft = 1;
-                ss->scrollbarStyle.thumbBorderHairlineFlags |= BORDER_LEFT_HAIRLINE;
+                thumb->thumbBorderLeft = 1;
+                thumb->thumbBorderHairlineFlags |= BORDER_LEFT_HAIRLINE;
+                thumb->styleFlags |= SCROLLBAR_THUMB_STYLE_FLAG_BORDER_LEFT;
             }
             break;
         case STYLE_BORDER_RIGHT_WIDTH_PROPERTY:
             if (CStringToUint8(&property, text)) {
-                ss->scrollbarStyle.thumbBorderRight = property;
-                ss->scrollbarStyle.thumbBorderHairlineFlags &= ~(BORDER_RIGHT_HAIRLINE);
+                thumb->thumbBorderRight = property;
+                thumb->thumbBorderHairlineFlags &= ~(BORDER_RIGHT_HAIRLINE);
+                thumb->styleFlags |= SCROLLBAR_THUMB_STYLE_FLAG_BORDER_RIGHT;
             }
             else if (stringEquals(text, "hairline")) {
-                ss->scrollbarStyle.thumbBorderRight = 1;
-                ss->scrollbarStyle.thumbBorderHairlineFlags |= BORDER_RIGHT_HAIRLINE;
+                thumb->thumbBorderRight = 1;
+                thumb->thumbBorderHairlineFlags |= BORDER_RIGHT_HAIRLINE;
+                thumb->styleFlags |= SCROLLBAR_THUMB_STYLE_FLAG_BORDER_RIGHT;
             }
             break;
         case STYLE_BORDER_RADIUS_PROPERTY:
             if (CStringToUint8(&property, text)) {
-                ss->scrollbarStyle.thumbBorderRadiusTl = property;
-                ss->scrollbarStyle.thumbBorderRadiusTr = property;
-                ss->scrollbarStyle.thumbBorderRadiusBl = property;
-                ss->scrollbarStyle.thumbBorderRadiusBr = property;
+                thumb->thumbBorderRadiusTl = property;
+                thumb->thumbBorderRadiusTr = property;
+                thumb->thumbBorderRadiusBl = property;
+                thumb->thumbBorderRadiusBr = property;
+                thumb->styleFlags |= (
+                    SCROLLBAR_THUMB_STYLE_FLAG_BORDER_RADIUS_TL |
+                    SCROLLBAR_THUMB_STYLE_FLAG_BORDER_RADIUS_TR |
+                    SCROLLBAR_THUMB_STYLE_FLAG_BORDER_RADIUS_BL |
+                    SCROLLBAR_THUMB_STYLE_FLAG_BORDER_RADIUS_BR
+                );
             }
             break;
         case STYLE_BORDER_TOP_LEFT_RADIUS_PROPERTY:
-            CStringToUint8(&ss->scrollbarStyle.thumbBorderRadiusTl, text); // 0 if parse fails
+            CStringToUint8(&thumb->thumbBorderRadiusTl, text); // 0 if parse fails
+            thumb->styleFlags |= SCROLLBAR_THUMB_STYLE_FLAG_BORDER_RADIUS_TL;
             break;
         case STYLE_BORDER_TOP_RIGHT_RADIUS_PROPERTY:
-            CStringToUint8(&ss->scrollbarStyle.thumbBorderRadiusTr, text); // 0 if parse fails
+            CStringToUint8(&thumb->thumbBorderRadiusTr, text); // 0 if parse fails
+            thumb->styleFlags |= SCROLLBAR_THUMB_STYLE_FLAG_BORDER_RADIUS_TR;
             break;
         case STYLE_BORDER_BOTTOM_LEFT_RADIUS_PROPERTY:
-            CStringToUint8(&ss->scrollbarStyle.thumbBorderRadiusBl, text); // 0 if parse fails
+            CStringToUint8(&thumb->thumbBorderRadiusBl, text); // 0 if parse fails
+            thumb->styleFlags |= SCROLLBAR_THUMB_STYLE_FLAG_BORDER_RADIUS_BL;
             break;
         case STYLE_BORDER_BOTTOM_RIGHT_RADIUS_PROPERTY:
-            CStringToUint8(&ss->scrollbarStyle.thumbBorderRadiusBr, text); // 0 if parse fails
+            CStringToUint8(&thumb->thumbBorderRadiusBr, text); // 0 if parse fails
+            thumb->styleFlags |= SCROLLBAR_THUMB_STYLE_FLAG_BORDER_RADIUS_BR;
             break;
         default: // Invalid property (ignore)
             break;
@@ -1652,7 +1603,7 @@ void Stylesheet_ParseScrollTrackProperty(Stylesheet* ss, const enum StylesheetTo
     }
 }
 
-int Stylesheet_ParseFonts(Stylesheet* ss, ThreadPool* threadpool, char* src, TokenArray* tokens, Array* textRefs)
+int Stylesheet_ParseFonts(Stylesheet* ss, char* src, TokenArray* tokens, Array* textRefs)
 {
     int inFontSelector = 0;
     int fontSize = 18;
@@ -1727,68 +1678,20 @@ int Stylesheet_ParseFonts(Stylesheet* ss, ThreadPool* threadpool, char* src, Tok
     return 1;
 }
 
-StyleItem* Stylesheet_FindOrCreateItemVariant(Stylesheet* ss, StyleItem* baseItem, int screenQueryIndex)
-{
-    StyleItem* current = baseItem;
-    StyleItem* prev = NULL;
-
-    while (current != NULL) {
-        if (current->screenQueryIndex == screenQueryIndex) {
-            return current;  // Found it!
-        }
-        else if (current->screenQueryIndex > screenQueryIndex) {
-            // Insert before current
-            StyleItem* newVariant = Array_PushEmpty(&ss->items);
-            newVariant->propertyFlags = 0;
-            newVariant->layoutFlags = 0;
-            newVariant->screenQueryIndex = screenQueryIndex;
-            newVariant->nextVariationIndex = -1;
-
-            if (prev == NULL) {
-                newVariant->nextVariationIndex = current->nextVariationIndex;
-            } else {
-                newVariant->nextVariationIndex = prev->nextVariationIndex;
-                prev->nextVariationIndex = ss->items.size - 1;
-            }
-            return newVariant;
-        }
-
-        prev = current;
-        if (current->nextVariationIndex == -1) break;
-        current = Array_Get(&ss->items, current->nextVariationIndex);
-    }
-
-    // Not found - append to end
-    StyleItem* newVariant = Array_PushEmpty(&ss->items);
-    newVariant->propertyFlags = 0;
-    newVariant->layoutFlags = 0;
-    newVariant->screenQueryIndex = screenQueryIndex;
-    newVariant->nextVariationIndex = -1;
-
-    if (prev == NULL) baseItem->nextVariationIndex = ss->items.size - 1;
-    else prev->nextVariationIndex = ss->items.size - 1;
-
-    return newVariant;
-}
-
 int Stylesheet_Parse(
     char* src,
     TokenArray* tokens,
     Array* textRefs,
     LinearStringmap* variableMap,
     Stylesheet* ss,
-    ThreadPool* threadpool,
     ImageResourceManager* imageResouceManager,
     DisplayManager* displayManager)
 {
     // Parse fonts
-    if (!Stylesheet_ParseFonts(ss, threadpool, src, tokens, textRefs)) return 0;
+    if (!Stylesheet_ParseFonts(ss, src, tokens, textRefs)) return 0;
 
     // Parse variables
     if (!Stylesheet_ParseVariables(src, tokens, ss, textRefs, variableMap)) return 0;
-
-    // Parse screen queries
-    if (!Stylesheet_ParseScreenQueries(src, tokens, ss, textRefs, variableMap)) return 0;
 
     // Context
     int ctx = STYLE_PARSE_CTX_SELECTOR;
@@ -1831,8 +1734,6 @@ int Stylesheet_Parse(
                     // Not found -> create it
                     else {
                         StyleItem* baseItem = Array_PushEmptyZero(&ss->items);
-                        baseItem->nextVariationIndex = -1;
-                        baseItem->screenQueryIndex = -1;
                         baseItem->hoverPseudoItemIndex = -1;
                         baseItem->pressPseudoItemIndex = -1;
                         baseItem->focusPseudoItemIndex = -1;
@@ -1875,8 +1776,6 @@ int Stylesheet_Parse(
 
                             // Create item
                             StyleItem* pseudoItem = Array_PushEmptyZero(&ss->items);
-                            pseudoItem->nextVariationIndex = -1;
-                            pseudoItem->screenQueryIndex = -1;
                             pseudoItem->hoverPseudoItemIndex = -1;
                             pseudoItem->pressPseudoItemIndex = -1;
                             pseudoItem->focusPseudoItemIndex = -1;
@@ -1921,8 +1820,6 @@ int Stylesheet_Parse(
                     // Not found -> create it
                     else {
                         StyleItem* baseItem = Array_PushEmptyZero(&ss->items);
-                        baseItem->nextVariationIndex = -1;
-                        baseItem->screenQueryIndex = -1;
                         baseItem->hoverPseudoItemIndex = -1;
                         baseItem->pressPseudoItemIndex = -1;
                         baseItem->focusPseudoItemIndex = -1;
@@ -1965,8 +1862,6 @@ int Stylesheet_Parse(
 
                             // Create item
                             StyleItem* pseudoItem = Array_PushEmptyZero(&ss->items);
-                            pseudoItem->nextVariationIndex = -1;
-                            pseudoItem->screenQueryIndex = -1;
                             pseudoItem->hoverPseudoItemIndex = -1;
                             pseudoItem->pressPseudoItemIndex = -1;
                             pseudoItem->focusPseudoItemIndex = -1;
@@ -2012,7 +1907,18 @@ int Stylesheet_Parse(
                 break;
             }
             case STYLE_SCROLL_THUMB_SELECTOR: {
-                if (!AssertScrollSelectorGrammar(tokens, i)) return 0;
+                if (!AssertScrollThumbSelectorGrammar(tokens, i)) return 0;
+                enum StylesheetToken nextToken = TokenArray_Get(tokens, i+1);
+                if (nextToken == STYLE_PSEUDO_COLON) {
+                    StylePseudoClass pseudoClass;
+                    enum StylesheetToken followingToken = TokenArray_Get(tokens, i+2);
+                    pseudoClass = Token_To_Pseudo_Class(followingToken);
+                    if (pseudoClass == PSEUDO_HOVER) ctx = STYLE_PARSE_CTX_SCROLL_THUMB_HOVER_SELECTOR;
+                    else if (pseudoClass == PSEUDO_PRESS) ctx = STYLE_PARSE_CTX_SCROLL_THUMB_PRESS_SELECTOR;
+                    else ctx = STYLE_PARSE_CTX_SCROLL_THUMB_SELECTOR;
+                    iAdvance = 4;
+                    break;
+                }
                 ctx = STYLE_PARSE_CTX_SCROLL_THUMB_SELECTOR;
                 iAdvance = 2;
                 break;
@@ -2026,12 +1932,6 @@ int Stylesheet_Parse(
             case STYLE_VAR_SELECTOR: {
                 ctx = STYLE_PARSE_CTX_VAR_SELECTOR;
                 iAdvance = 2;
-                break;
-            }
-            case STYLE_SCREEN_SELECTOR: {
-                textRefIndex += 1; // skip screen width value text e.g. "1080"
-                ctx = STYLE_PARSE_CTX_SCREEN_SELECTOR;
-                iAdvance = 4;
                 break;
             }
             case STYLE_VARIABLE_NAME: {
@@ -2098,42 +1998,25 @@ int Stylesheet_Parse(
                         // Apply base variable to tempItem
                         StylesheetVariable* variable = Array_Get(&ss->variables, *varIndex);
                         Stylesheet_ParseVariableProperty(ss, token, &tempItem, *variable);
-
-                        // Apply variable variations to variant items
-                        while (variable->nextVariationIndex != -1) {
-
-                            // Get next variable variant
-                            variable = Array_Get(&ss->variables, variable->nextVariationIndex);
-
-                            // Apply directly to variant style items (variant variables don't have to go through temp intermediary)
-                            for (int s=0; s<selectorCount; s++) {
-                                StyleItem* baseItem = Array_Get(&ss->items, selectorIndexes[s]);
-                                StyleItem* variantItem = Stylesheet_FindOrCreateItemVariant(ss, baseItem, variable->screenQueryIndex);
-                                Stylesheet_ParseVariableProperty(ss, token, variantItem, *variable);
-                            }
-                        }
                     }
                     // Inline property
                     else {
                         switch (ctx) {
                             case STYLE_PARSE_CTX_SELECTOR: {
-                                uint64 propertyFlagsSet = Stylesheet_ParseProperty(ss, token, &tempItem, text, textRef->len, imageResouceManager, displayManager);
-
-                                // Clear these flags from all selected variations
-                                for (int s=0; s<selectorCount; s++) {
-                                    StyleItem* item = Array_Get(&ss->items, selectorIndexes[s]);
-                                    while (item->nextVariationIndex != -1) {
-                                        item = Array_Get(&ss->items, item->nextVariationIndex);
-                                        item->propertyFlags &= ~propertyFlagsSet;
-                                    }
-                                }
+                                Stylesheet_ParseProperty(ss, token, &tempItem, text, textRef->len, imageResouceManager, displayManager);
                                 break;
                             }
                             case STYLE_PARSE_CTX_SCROLLBAR_SELECTOR:
                                 Stylesheet_ParseScrollbarProperty(ss, token, text);
                                 break;
                             case STYLE_PARSE_CTX_SCROLL_THUMB_SELECTOR:
-                                Stylesheet_ParseScrollThumbProperty(ss, token, text, textRef->len);
+                                Stylesheet_ParseScrollThumbProperty(&ss->scrollbarStyle.baseThumb, token, text, textRef->len);
+                                break;
+                            case STYLE_PARSE_CTX_SCROLL_THUMB_HOVER_SELECTOR:
+                                Stylesheet_ParseScrollThumbProperty(&ss->scrollbarStyle.hoverThumb, token, text, textRef->len);
+                                break;
+                            case STYLE_PARSE_CTX_SCROLL_THUMB_PRESS_SELECTOR:
+                                Stylesheet_ParseScrollThumbProperty(&ss->scrollbarStyle.pressThumb, token, text, textRef->len);
                                 break;
                             case STYLE_PARSE_CTX_SCROLL_TRACK_SELECTOR:
                                 Stylesheet_ParseScrollTrackProperty(ss, token, text, textRef->len);
@@ -2185,6 +2068,10 @@ int Stylesheet_Parse(
         }
         i += iAdvance;
     }
+
+    // Compile thumb pseudo styles
+    Stylesheet_ApplyBaseThumbStylesToThumbPseudo(&ss->scrollbarStyle.baseThumb, &ss->scrollbarStyle.hoverThumb);
+    Stylesheet_ApplyBaseThumbStylesToThumbPseudo(&ss->scrollbarStyle.pressThumb, &ss->scrollbarStyle.pressThumb);
 
     // Success
     return 1;

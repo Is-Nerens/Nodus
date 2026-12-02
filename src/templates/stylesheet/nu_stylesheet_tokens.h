@@ -34,7 +34,7 @@ static const char* style_keywords[] = {
     "input", "canvas", "image",
     "table", "thead", "row",
     "frame",
-    "@var", "@font", "@default", "@screen",
+    "@var", "@font", "@default",
     "@scrollbar", "@scrollbar-thumb", "@scrollbar-track",
     "hover", "press", "focus",
 };
@@ -110,7 +110,6 @@ typedef enum StylesheetToken
     STYLE_VAR_SELECTOR,
     STYLE_FONT_CREATION_SELECTOR,
     STYLE_DEFAULT_SELECTOR,
-    STYLE_SCREEN_SELECTOR,
     STYLE_SCROLLBAR_SELECTOR,
     STYLE_SCROLL_THUMB_SELECTOR,
     STYLE_SCROLL_TRACK_SELECTOR,
@@ -182,7 +181,6 @@ enum StylesheetTokeniseCtx
     CSS_TOKENISE_CTX_ID_SELECTOR_NAME,
     CSS_TOKENISE_CTX_PSEUDO_NAME,
     CSS_TOKENISE_CTX_FONT_CREATION_NAME,
-    CSS_TOKENISE_CTX_SCREEN_SELECTOR_NAME, // Eg. @screen > 2000 (after @screen and before the {)
 };
 
 enum StylesheetParseCtx
@@ -194,6 +192,8 @@ enum StylesheetParseCtx
     STYLE_PARSE_CTX_DEFAULT_SELECTOR,
     STYLE_PARSE_CTX_SCROLLBAR_SELECTOR,
     STYLE_PARSE_CTX_SCROLL_THUMB_SELECTOR,
+    STYLE_PARSE_CTX_SCROLL_THUMB_HOVER_SELECTOR,
+    STYLE_PARSE_CTX_SCROLL_THUMB_PRESS_SELECTOR,
     STYLE_PARSE_CTX_SCROLL_TRACK_SELECTOR,
 };
 
@@ -263,7 +263,6 @@ void PrintStyleTokenLine(StylesheetToken token)
 
         // --- Special selectors ---
         case STYLE_VAR_SELECTOR:           name = "STYLE_VAR_SELECTOR"; break;
-        case STYLE_SCREEN_SELECTOR:        name = "STYLE_SCREEN_SELECTOR"; break;
         case STYLE_FONT_CREATION_SELECTOR: name = "STYLE_FONT_CREATION_SELECTOR"; break;
         case STYLE_DEFAULT_SELECTOR:       name = "STYLE_DEFAULT_SELECTOR"; break;
 

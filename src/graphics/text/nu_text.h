@@ -469,10 +469,6 @@ void NU_Generate_Text_Renderdata(
                 renderData->clipBottom = (uint16)(clip->bottom);
                 renderData->clipLeft = (uint16)(clip->left);
                 renderData->clipRight = (uint16)(clip->right);
-                renderData->clipRadiusTopLeft = 0;
-                renderData->clipRadiusTopRight = 0;
-                renderData->clipRadiusBottomLeft = 0;
-                renderData->clipRadiusBottomRight = 0;
                 color.a = 255;
                 renderData->colourRGBA = PackColorIntoUint32(color);
                 renderData->textureIndex = 0;

@@ -13,8 +13,6 @@ typedef enum StylePseudoClass
 typedef struct StyleItem
 {
     uint64 propertyFlags;
-    int nextVariationIndex;
-    int screenQueryIndex;
     int hoverPseudoItemIndex;
     int pressPseudoItemIndex;
     int focusPseudoItemIndex;
@@ -46,8 +44,6 @@ typedef struct StylesheetVariable
 {
     enum StylesheetVariableDtype type;
     int value;
-    int nextVariationIndex;
-    int screenQueryIndex;
 } StylesheetVariable;
 
 typedef struct StylesheetScreenQuery
@@ -56,15 +52,34 @@ typedef struct StylesheetScreenQuery
     int screenWidth;
 } StylesheetScreenQuery;
 
-typedef struct Stylesheet_Scrollbar_Style
-{
-    bool overlay;
+#define SCROLLBAR_THUMB_STYLE_FLAG_MIN_LENGTH       (1ULL << 0)
+#define SCROLLBAR_THUMB_STYLE_FLAG_THICKNESS        (1ULL << 1)
+#define SCROLLBAR_THUMB_STYLE_FLAG_BORDER_TOP       (1ULL << 2)
+#define SCROLLBAR_THUMB_STYLE_FLAG_BORDER_BOTTOM    (1ULL << 3)
+#define SCROLLBAR_THUMB_STYLE_FLAG_BORDER_LEFT      (1ULL << 4)
+#define SCROLLBAR_THUMB_STYLE_FLAG_BORDER_RIGHT     (1ULL << 5)
+#define SCROLLBAR_THUMB_STYLE_FLAG_BORDER_RADIUS_TL (1ULL << 6)
+#define SCROLLBAR_THUMB_STYLE_FLAG_BORDER_RADIUS_TR (1ULL << 7)
+#define SCROLLBAR_THUMB_STYLE_FLAG_BORDER_RADIUS_BL (1ULL << 8)
+#define SCROLLBAR_THUMB_STYLE_FLAG_BORDER_RADIUS_BR (1ULL << 9)
+#define SCROLLBAR_THUMB_STYLE_FLAG_BACKGROUND       (1ULL << 10)
+#define SCROLLBAR_THUMB_STYLE_FLAG_BORDER_COLOUR    (1ULL << 11)
+
+typedef struct StylesheetScrollThumbStyle {
+    uint16 styleFlags;
     uint8 thumbMinLength;
     uint8 thumbThickness;
     uint8 thumbBorderTop, thumbBorderBottom, thumbBorderLeft, thumbBorderRight;
     uint8 thumbBorderRadiusTl, thumbBorderRadiusTr, thumbBorderRadiusBl, thumbBorderRadiusBr;
     uint8 thumbBackgroundR, thumbBackgroundG, thumbBackgroundB, thumbBackgroundA;
     uint8 thumbBorderR, thumbBorderG, thumbBorderB, thumbBorderA, thumbBorderHairlineFlags;
+} StylesheetScrollThumbStyle;
+
+typedef struct Stylesheet_Scrollbar_Style
+{
+    StylesheetScrollThumbStyle baseThumb;
+    StylesheetScrollThumbStyle hoverThumb;
+    StylesheetScrollThumbStyle pressThumb;
     uint8 trackPadTop, trackPadBottom, trackPadLeft, trackPadRight;
     uint8 trackBorderTop, trackBorderBottom, trackBorderLeft, trackBorderRight, trackBorderHairlineFlags;
     uint8 trackBorderRadiusTl, trackBorderRadiusTr, trackBorderRadiusBl, trackBorderRadiusBr;
@@ -76,7 +91,6 @@ typedef struct Stylesheet
 {
     Array items;
     Array variables;
-    Array screenQueries;
     Array fonts;
     Array fontJobs;
     LinearStringmap classIndexMap; // Maps class (str) -> item index

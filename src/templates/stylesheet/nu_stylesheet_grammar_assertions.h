@@ -25,7 +25,6 @@ static int AssertSelectionClosingBraceGrammar(TokenArray* tokens, int i)
         next_token == STYLE_FONT_CREATION_SELECTOR ||
         next_token == STYLE_DEFAULT_SELECTOR ||
         next_token == STYLE_VAR_SELECTOR ||
-        next_token == STYLE_SCREEN_SELECTOR ||
         next_token == STYLE_SCROLLBAR_SELECTOR ||
         next_token == STYLE_SCROLL_THUMB_SELECTOR ||
         next_token == STYLE_SCROLL_TRACK_SELECTOR)
@@ -80,9 +79,28 @@ static int AssertDefaultSelectorGrammar(TokenArray* tokens, int i)
 
 static int AssertScrollSelectorGrammar(TokenArray* tokens, int i)
 {
-    // ENFORCE RULE: NEXT TOKEN MUST BE A SELECTOR OPEN BRACE
+    // ENFORCE RULE: NEXT TOKEN MUST BE A SELECTOR OPEN BRACE OR
     if (i < tokens->size - 1 && TokenArray_Get(tokens, i+1) == STYLE_SELECTOR_OPEN_BRACE) return 1;
     ErrorSystem_AddError(&GUI.errorSystem, "<CSS Error> Expected scope ','");
+    return 0;
+}
+
+static int AssertScrollThumbSelectorGrammar(TokenArray* tokens, int i)
+{
+    // ENFORCE RULE: NEXT TOKEN MUST BE A SELECTOR OPEN BRACE
+    // OR NEXT TOKEN MUST BE A STYLE_PSEUDO_COLON AND
+    // FOLLOWING TOKEN MUST BE A PSEUDO AND
+    // SECOND FOLLOWING TOKEN MUST BE A SELECTOR OPEN BRACE
+    if (i < tokens->size - 1) {
+        StylesheetToken next_token = TokenArray_Get(tokens, i+1);
+        if (next_token == STYLE_SELECTOR_OPEN_BRACE) return 1;
+        if (next_token == STYLE_PSEUDO_COLON &&
+            i < tokens->size - 3 &&
+            NU_Is_Pseudo_Token(TokenArray_Get(tokens, i+2)) &&
+            TokenArray_Get(tokens, i+3) == STYLE_SELECTOR_OPEN_BRACE) return 1;
+    }
+
+    ErrorSystem_AddError(&GUI.errorSystem, "<CSS Error> Expected scope '{' or pseudo-selector followed by scope '{'");
     return 0;
 }
 

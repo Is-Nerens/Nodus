@@ -22,7 +22,7 @@ bool HandleEvent(SDL_Event* event)
             NU_Layout();
             NU_Mouse_Hover();
             NU_Draw();
-            CheckForResizeEvents();
+            TriggerAllResizeEvents();
         }
 
         case SDL_EVENT_GAMEPAD_ADDED: {
@@ -223,6 +223,20 @@ bool HandleEvent(SDL_Event* event)
             float mouseX, mouseY;
             DisplayManager_GetLocalMouseCoords(&GUI.displayManager, &mouseX, &mouseY);
 
+            // Set scrollbar hovered state
+            bool previousVHovered = GUI.vScrollbarHovered;
+            bool previousHHovered = GUI.hScrollbarHovered;
+            GUI.vScrollbarHovered = false;
+            GUI.hScrollbarHovered = false;
+            if (GUI.scroll_hovered_node != NULL) {
+                float dummyGrabOffset;
+                GUI.vScrollbarHovered = NU_Mouse_Over_Node_V_Scrollbar(GUI.scroll_hovered_node, &GUI.stylesheet.scrollbarStyle, mouseX, mouseY, &dummyGrabOffset);
+                GUI.hScrollbarHovered = NU_Mouse_Over_Node_H_Scrollbar(GUI.scroll_hovered_node, &GUI.stylesheet.scrollbarStyle, mouseX, mouseY, &dummyGrabOffset);
+            }
+            if (previousVHovered != GUI.vScrollbarHovered || previousHHovered != GUI.hScrollbarHovered) {
+                SetNodeWindowRepaint(GUI.scroll_hovered_node);
+            }
+
             // If dragging scrollbar -> update node->node.scrollV
             if (GUI.scroll_mouse_down_node != NULL)
             {
@@ -314,12 +328,16 @@ bool HandleEvent(SDL_Event* event)
                     GUI.scroll_mouse_down_node = GUI.scroll_hovered_node;
                     GUI.v_scroll_thumb_grab_offset = grabOffset;
                     GUI.h_scroll_thumb_grab_offset = -1.0f;
+                    GUI.vScrollbarPressed = true;
+                    SetNodeWindowRepaint(GUI.scroll_hovered_node);
                 }
                 else if (NU_Mouse_Over_Node_H_Scrollbar(GUI.scroll_hovered_node, &GUI.stylesheet.scrollbarStyle, mouseX, mouseY, &grabOffset))
                 {
                     GUI.scroll_mouse_down_node = GUI.scroll_hovered_node;
                     GUI.h_scroll_thumb_grab_offset = grabOffset;
                     GUI.v_scroll_thumb_grab_offset = -1.0f;
+                    GUI.hScrollbarPressed = true;
+                    SetNodeWindowRepaint(GUI.scroll_hovered_node);
                 }
             }
 
@@ -384,15 +402,23 @@ bool HandleEvent(SDL_Event* event)
 
         case SDL_EVENT_MOUSE_BUTTON_UP: {
 
+            // Repaint on scrollbar style change
+            if (GUI.scroll_mouse_down_node != NULL || GUI.vScrollbarPressed || GUI.hScrollbarPressed) {
+                SetNodeWindowRepaint(GUI.scroll_mouse_down_node);
+            }
+            // Reset scrollbar pressed states
             GUI.scroll_mouse_down_node = NULL;
+            GUI.vScrollbarPressed = false;
+            GUI.hScrollbarPressed = false;
 
             float mouseX; float mouseY;
             DisplayManager_GetLocalMouseCoords(&GUI.displayManager, &mouseX, &mouseY);
 
-            // Trigger all mouse up events
+            // Trigger mouse up events
             if (GUI.displayManager.hoveredWindowNode) {
-                TriggerAllMouseupEvents(mouseX, mouseY, (int)event->button.button);
+                TriggerOnMouseUpEvent(GUI.displayManager.hoveredWindowNode, mouseX, mouseY, (int)event->button.button);
             }
+            TriggerAllMouseUpOutsideEvents(mouseX, mouseY, (int)event->button.button);
 
             // If there is a pressed node
             if (GUI.mouse_down_node != NULL)
@@ -459,18 +485,20 @@ bool HandleEvent(SDL_Event* event)
 
                 // Update scrollV
                 if (canV && wheelY != 0.0f) {
-                    float trackHeight = n->height - NODE_BORDER_TOP_BOTTOM(node) - H_SCROLLBAR_RESERVE_HEIGHT(scrollbarStyle, node);
-                    float usableTrackHeight = trackHeight - (float)scrollbarStyle->trackPadTop - (float)scrollbarStyle->trackPadBottom;
-                    n->scrollV -= wheelY * (usableTrackHeight / n->contentHeight) * 0.01f * window->renderScale;
-                    n->scrollV = fminf(fmaxf(n->scrollV, 0.0f), 1.0f); // clamp to [0,1]
+                    float maxScrollPx = n->contentHeight - (NODE_INNER_HEIGHT(node) - H_SCROLLBAR_RESERVE_HEIGHT(scrollbarStyle, node));
+                    if (maxScrollPx > 0.0f) {
+                        n->scrollV -= wheelY * 6.0f * window->renderScale / maxScrollPx;
+                        n->scrollV = fminf(fmaxf(n->scrollV, 0.0f), 1.0f); // clamp to [0,1]
+                    }
                 }
 
                 // Update scrollX
                 if (canH && wheelX != 0.0f) {
-                    float trackWidth = n->width - NODE_BORDER_LEFT_RIGHT(node) - V_SCROLLBAR_RESERVE_WIDTH(scrollbarStyle, node);
-                    float usableTrackWidth = trackWidth - (float)scrollbarStyle->trackPadLeft - (float)scrollbarStyle->trackPadRight;
-                    n->scrollX += wheelX * (usableTrackWidth / n->contentWidth) * 0.01f * window->renderScale;
-                    n->scrollX = fminf(fmaxf(n->scrollX, 0.0f), 1.0f);
+                    float maxScrollPx = n->contentWidth - (NODE_INNER_WIDTH(node) - V_SCROLLBAR_RESERVE_WIDTH(scrollbarStyle, node));
+                    if (maxScrollPx > 0.0f) {
+                        n->scrollX += wheelX * 6.0f * window->renderScale / maxScrollPx;
+                        n->scrollX = fminf(fmaxf(n->scrollX, 0.0f), 1.0f);
+                    }
                 }
 
                 TriggerOnScrollEvent(node);

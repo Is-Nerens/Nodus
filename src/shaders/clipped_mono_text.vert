@@ -8,13 +8,11 @@ layout(location = 4) in uint iColor;
 layout(location = 5) in uint iTextureIndex;   // 0..7
 layout(location = 6) in uint iClipTopBottom;
 layout(location = 7) in uint iClipLeftRight;
-layout(location = 8) in uint iClipRadii;
+
 layout(location = 0) out vec2 vUV;
 layout(location = 1) out vec2 vScreenPos;
 layout(location = 2) out vec4 vColor;
-
-layout(location = 4) flat out vec4 vClipRect;   // x=left, y=top, z=right, w=bottom
-layout(location = 5) flat out vec4 vClipRadii;  // x=TL, y=TR, z=BL, w=BR
+layout(location = 3) flat out vec4 vClipRect;   // x=left, y=top, z=right, w=bottom
 
 layout(push_constant) uniform PushConstants {
     float uScreenWidth;
@@ -59,9 +57,4 @@ void main()
     float cLeft   = float( iClipLeftRight        & 0xFFFFu);
     float cRight  = float((iClipLeftRight >> 16) & 0xFFFFu);
     vClipRect = vec4(cLeft, cTop, cRight, cBottom) * pc.dpiScale;
-    float rTL = float( iClipRadii        & 0xFFu);
-    float rTR = float((iClipRadii >>  8) & 0xFFu);
-    float rBL = float((iClipRadii >> 16) & 0xFFu);
-    float rBR = float((iClipRadii >> 24) & 0xFFu);
-    vClipRadii = vec4(rTL, rTR, rBL, rBR) * pc.dpiScale;
 }

@@ -147,25 +147,6 @@ static void Stylesheet_ApplyStyleItemToNode(StyleItem* item, Node* node)
     }
 }
 
-void Stylesheet_ApplyVariations(Stylesheet* ss, StyleItem* item, Node* node, int screenWidth, float dpiScale)
-{
-    for (int i=0; i<ss->screenQueries.size; i++)
-    {
-        StylesheetScreenQuery* query = Array_Get(&ss->screenQueries, i);
-        bool applies = false;
-        applies |= query->comparator == STYLE_GREATER       && screenWidth > query->screenWidth;
-        applies |= query->comparator == STYLE_LESS          && screenWidth < query->screenWidth;
-        applies |= query->comparator == STYLE_GREATER_EQUAL && screenWidth >= query->screenWidth;
-        applies |= query->comparator == STYLE_LESS_EQUAL    && screenWidth <= query->screenWidth;
-        if (item->nextVariationIndex != -1 && item->screenQueryIndex < i) {
-            item = Array_Get(&ss->items, item->nextVariationIndex);
-        }
-        if (applies && item->screenQueryIndex == i) {
-            Stylesheet_ApplyStyleItemToNode(item, node);
-        }
-    }
-}
-
 void Stylesheet_ApplyStyleToNode(Stylesheet* ss, Node* node, StylePseudoClass pseudo)
 {
     if (node == NULL) return;

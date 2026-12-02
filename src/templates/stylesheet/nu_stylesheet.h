@@ -10,7 +10,6 @@ void Stylesheet_Init(Stylesheet* ss)
 {
     Array_Init(&ss->items, sizeof(StyleItem), 512);
     Array_Init(&ss->variables, sizeof(StylesheetVariable), 128);
-    Array_Init(&ss->screenQueries, sizeof(StylesheetScreenQuery), 8);
     Array_Init(&ss->fonts, sizeof(Font), 8);
     Array_Init(&ss->fontJobs, sizeof(Stylesheet_FontLoadJob), 8);
     LinearStringmap_Init(&ss->classIndexMap, sizeof(int), 256, 2048);
@@ -20,8 +19,6 @@ void Stylesheet_Init(Stylesheet* ss)
     // Create default style item (at index 0)
     StyleItem* item = Array_PushEmpty(&ss->items);
     memset(item, 0, sizeof(StyleItem)); // zero base
-    item->nextVariationIndex = -1;
-    item->screenQueryIndex = -1;
     item->propertyFlags = ~(uint64_t)0; // apply all properties
     item->propertyFlags &= ~PROPERTY_FLAG_IMAGE; // do not apply certain properties
     item->propertyFlags &= ~PROPERTY_FLAG_HIDDEN;
@@ -104,8 +101,6 @@ void Stylesheet_Init(Stylesheet* ss)
     // Set variation chain to none
     for (int i=0; i<Array_Length(&ss->items); i++) {
         StyleItem* item = Array_Get(&ss->items, i);
-        item->nextVariationIndex = -1;
-        item->screenQueryIndex = -1;
         item->hoverPseudoItemIndex = -1;
         item->pressPseudoItemIndex = -1;
         item->focusPseudoItemIndex = -1;
@@ -113,17 +108,21 @@ void Stylesheet_Init(Stylesheet* ss)
 
     // Set default scrollbar styles
     memset(&ss->scrollbarStyle, 0, sizeof(Stylesheet_Scrollbar_Style)); // zero base
-    ss->scrollbarStyle.thumbThickness = 8;
-    ss->scrollbarStyle.overlay = false;
-    ss->scrollbarStyle.thumbMinLength = 4;
-    ss->scrollbarStyle.thumbBackgroundR = 210;
-    ss->scrollbarStyle.thumbBackgroundG = 210;
-    ss->scrollbarStyle.thumbBackgroundB = 210;
-    ss->scrollbarStyle.thumbBackgroundB = 255;
-    ss->scrollbarStyle.thumbBorderR = 240;
-    ss->scrollbarStyle.thumbBorderG = 240;
-    ss->scrollbarStyle.thumbBorderB = 240;
-    ss->scrollbarStyle.thumbBorderB = 255;
+    ss->scrollbarStyle.baseThumb.styleFlags = ~(uint16)0; // Set all flags
+    ss->scrollbarStyle.baseThumb.thumbThickness = 8;
+    ss->scrollbarStyle.baseThumb.thumbMinLength = 4;
+    ss->scrollbarStyle.baseThumb.thumbBackgroundR = 210;
+    ss->scrollbarStyle.baseThumb.thumbBackgroundG = 210;
+    ss->scrollbarStyle.baseThumb.thumbBackgroundB = 210;
+    ss->scrollbarStyle.baseThumb.thumbBackgroundB = 255;
+    ss->scrollbarStyle.baseThumb.thumbBorderR = 240;
+    ss->scrollbarStyle.baseThumb.thumbBorderG = 240;
+    ss->scrollbarStyle.baseThumb.thumbBorderB = 240;
+    ss->scrollbarStyle.baseThumb.thumbBorderB = 255;
+    ss->scrollbarStyle.hoverThumb = ss->scrollbarStyle.baseThumb;
+    ss->scrollbarStyle.pressThumb = ss->scrollbarStyle.baseThumb;
+    ss->scrollbarStyle.hoverThumb.styleFlags = 0;
+    ss->scrollbarStyle.pressThumb.styleFlags = 0;
     ss->scrollbarStyle.trackBackgroundR = 40;
     ss->scrollbarStyle.trackBackgroundG = 40;
     ss->scrollbarStyle.trackBackgroundB = 40;
@@ -138,7 +137,6 @@ void Stylesheet_Free(Stylesheet* ss, VkDevice device, VkDescriptorPool fontPool)
 {
     Array_Free(&ss->items);
     Array_Free(&ss->variables);
-    Array_Free(&ss->screenQueries);
     LinearStringmap_Free(&ss->classIndexMap);
     LinearStringmap_Free(&ss->idIndexMap);
     LinearStringmap_Free(&ss->fontNameIndexMap);
@@ -152,7 +150,6 @@ void Stylesheet_Free(Stylesheet* ss, VkDevice device, VkDescriptorPool fontPool)
 
 int Stylesheet_Create(
     Stylesheet* stylesheet,
-    ThreadPool* threadpool,
     const char* filepath,
     ImageResourceManager* imageResourceManager,
     DisplayManager* displayManager)
@@ -178,7 +175,6 @@ int Stylesheet_Create(
         &textRefs,
         &variableMap,
         stylesheet,
-        threadpool,
         imageResourceManager,
         displayManager)
     ) {

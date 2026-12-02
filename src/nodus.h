@@ -46,7 +46,6 @@ typedef struct NuBaseReadonly {
     uint8_t borderRadiusBl, borderRadiusBr;
     uint8_t backgroundR, backgroundG, backgroundB;
     uint8_t borderR, borderG, borderB;
-    uint8_t textR, textG, textB;
 } NuBaseReadonly;
 
 typedef struct NuNodelist
@@ -62,18 +61,19 @@ typedef struct NuColor {
 typedef enum NuEventType
 {
     NU_EVENT_ON_CLICK,
-    NU_EVENT_ON_INPUT_CHANGED,
-    NU_EVENT_ON_RESIZE,
     NU_EVENT_ON_MOUSE_DOWN,
     NU_EVENT_ON_MOUSE_UP,
-    NU_EVENT_ON_MOUSE_DOWN_OUTSIDE,
-    NU_EVENT_ON_MOUSE_MOVED,
+    NU_EVENT_ON_SCROLL,
     NU_EVENT_ON_MOUSE_IN,
     NU_EVENT_ON_MOUSE_OUT,
-    NU_EVENT_ON_MOUSE_WHEEL,
     NU_EVENT_ON_INPUT_FOCUS,
     NU_EVENT_ON_INPUT_DEFOCUS,
-    NU_EVENT_ON_SCROLL,
+    NU_EVENT_ON_INPUT_CHANGED,
+    NU_EVENT_ON_RESIZE,
+    NU_EVENT_ON_MOUSE_DOWN_OUTSIDE,
+    NU_EVENT_ON_MOUSE_UP_OUTSIDE,
+    NU_EVENT_ON_MOUSE_MOVED,
+    NU_EVENT_ON_MOUSE_WHEEL,
     NU_EVENT_ON_KEY_DOWN,
     NU_EVENT_ON_KEY_UP,
     NU_EVENT_ON_TYPE,
@@ -305,6 +305,12 @@ typedef struct NuEventInfoType
     char text[5];
 } NuEventInfoType;
 
+typedef struct NuEventInfoResize
+{
+    float prevWidth, prevHeight;
+    float width, height;
+} NuEventInfoResize;
+
 typedef struct NuEvent
 {
     NuNode* node;
@@ -312,6 +318,7 @@ typedef struct NuEvent
     NuEventInfoInput input;
     NuEventInfoKeypress keypress;
     NuEventInfoType type;
+    NuEventInfoResize resize;
     NuEventType eventType;
 } NuEvent;
 
@@ -539,6 +546,7 @@ _IMPORT void NU_BIND_EVENT(
   void* args,
   int widgetID
 );
+_IMPORT void NU_UNBIND_EVENT(NuNode* node, NuEventType eventType);
 
 // Node retrieval functions
 _IMPORT NuNode* NU_NODE_WITH_ID(const char* id);

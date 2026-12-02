@@ -62,6 +62,10 @@ struct NU_GUI
     Node* scroll_mouse_down_node;
     float v_scroll_thumb_grab_offset;
     float h_scroll_thumb_grab_offset;
+    bool hScrollbarHovered;
+    bool hScrollbarPressed;
+    bool vScrollbarHovered;
+    bool vScrollbarPressed;
 
     // Application state
     bool running;

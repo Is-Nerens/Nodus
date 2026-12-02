@@ -30,12 +30,6 @@ typedef struct BorderRectRenderData {
     float32 radiusTl, radiusTr, radiusBl, radiusBr;
     float32 borderTop, borderBottom, borderLeft, borderRight;
     uint16 clipTop, clipBottom, clipLeft, clipRight;
-
-    uint16 clipRadiusRectTop, clipRadiusRectBottom;
-    uint16 clipRadiusRectLeft, clipRadiusRectRight;
-    float32 clipRadiusRectBorderTop, clipRadiusRectBorderBottom, clipRadiusRectBorderLeft, clipRadiusRectBorderRight;
-    uint8 clipRadiusTopLeft, clipRadiusTopRight;
-    uint8 clipRadiusBottomLeft, clipRadiusBottomRight;
 } BorderRectRenderData;
 
 typedef struct GlyphRenderData {
@@ -54,8 +48,6 @@ typedef struct ClippedGlyphRenderData {
     float32 u1, v1;
     uint16 clipTop, clipBottom;
     uint16 clipLeft, clipRight;
-    uint8 clipRadiusTopLeft, clipRadiusTopRight;
-    uint8 clipRadiusBottomLeft, clipRadiusBottomRight;
     uint32 colourRGBA;
     uint32 textureIndex;
 } ClippedGlyphRenderData;
@@ -65,14 +57,8 @@ typedef struct ImageRenderData {
     float32 w, h;
     float32 u0, v0;
     float32 u1, v1;
-
     uint16 clipTop, clipBottom;
     uint16 clipLeft, clipRight;
-    uint16 clipRadiusRectTop, clipRadiusRectBottom;
-    uint16 clipRadiusRectLeft, clipRadiusRectRight;
-    float32 clipRadiusRectBorderTop, clipRadiusRectBorderBottom, clipRadiusRectBorderLeft, clipRadiusRectBorderRight;
-    uint8 clipRadiusTopLeft, clipRadiusTopRight;
-    uint8 clipRadiusBottomLeft, clipRadiusBottomRight;
     uint8 textureIndex, filter, repeat;
 } ImageRenderData;
 

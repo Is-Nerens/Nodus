@@ -24,7 +24,6 @@
 // State flags
 #define STATE_FLAG_HIDDEN       (1 << 0)
 #define STATE_FLAG_POS_ABSOLUTE (1 << 1)
-#define STATE_FLAG_DELETED      (1 << 2)
 
 // Property flags
 #define PROPERTY_FLAG_LAYOUT_DIR        (1ULL << 0)
@@ -193,6 +192,7 @@ typedef struct Node
     int32 widgetID;
     uint32 subtreeSize;
     uint32 eventFlags;             // Bit flags indicating bound events
+    int32 eventRegistryIndex;
     uint16 childCount;
     uint16 layoutFlags;            // Bit flags controlling layout and rendering
     bool isPartitionRoot;
@@ -221,18 +221,6 @@ typedef struct ClipBounds
     float32 bottom;
     float32 left;
     float32 right;
-    float32 radiusRectTop;
-    float32 radiusRectBottom;
-    float32 radiusRectLeft;
-    float32 radiusRectRight;
-    float32 radiusRectBorderTop;
-    float32 radiusRectBorderBottom;
-    float32 radiusRectBorderLeft;
-    float32 radiusRectBorderRight;
-    uint8 radiusTL;
-    uint8 radiusTR;
-    uint8 radiusBL;
-    uint8 radiusBR;
 } ClipBounds;
 
 typedef enum NodeOverlap
@@ -251,11 +239,6 @@ inline bool NodeStateHidden(Node* node)
 inline bool NodeStatePosAbsolute(Node* node)
 {
     return (node->stateFlags & STATE_FLAG_POS_ABSOLUTE) != 0;
-}
-
-inline bool NodeStateDeleted(Node* node)
-{
-    return (node->stateFlags & STATE_FLAG_DELETED) != 0;
 }
 
 static inline float32 NODE_BORDER_TOP(const Node* node)
@@ -372,6 +355,7 @@ void ApplyNodeDefaults(Node* node, Node* parent, uint8 type, uint16 layer)
     node->inverseDpiScaleMinusOne = 0.0f;
     node->horizontalTextAlignment = 0;
     node->verticalTextAlignment = 1;
+    node->eventRegistryIndex = -1;
     node->widgetID = -1;
     node->subtreeSize = 1;
     node->textR = 240;

@@ -108,6 +108,10 @@ static SDL_AppResult SDLCALL NU_Internal_Init(void **appstate, int argc, char *a
     GUI.prev_focused_node = NULL;
     GUI.scroll_hovered_node = NULL;
     GUI.scroll_mouse_down_node = NULL;
+    GUI.hScrollbarHovered = false;
+    GUI.hScrollbarPressed = false;
+    GUI.vScrollbarHovered = false;
+    GUI.vScrollbarPressed = false;
 
     // App state
     GUI.running = false;
@@ -131,7 +135,7 @@ static SDL_AppResult SDLCALL NU_Internal_Init(void **appstate, int argc, char *a
     }
 
     // Create stylesheet from css
-    if (!Stylesheet_Create(&GUI.stylesheet, &GUI.threadPool, g_Config->cssPath, &GUI.imageResourceManager, &GUI.displayManager)) {
+    if (!Stylesheet_Create(&GUI.stylesheet, g_Config->cssPath, &GUI.imageResourceManager, &GUI.displayManager)) {
         return SDL_APP_FAILURE;
     }
 
@@ -186,13 +190,6 @@ static SDL_AppResult SDLCALL NU_Internal_Iterate(void *appstate)
 {
     if (!GUI.running) return SDL_APP_SUCCESS;
 
-    // Safely unregister deleted nodes from iterated hashmaps and free node memory
-    for (int i=0; i<GUI.tree.deferredDeletedNodes.size; i++) {
-        Node* node = *(Node**)Array_Get(&GUI.tree.deferredDeletedNodes, i);
-        NU_Unregister_All_Iterated_Events(node);
-    }
-    TreeFreeDeleted(&GUI.tree);
-
     // Remove deferred removal timers
     for (int i=GUI.timers.size-1; i>=0; i--) {
         NU_Timer* timer = Container_GetAt(&GUI.timers, i);
@@ -218,10 +215,21 @@ static SDL_AppResult SDLCALL NU_Internal_Iterate(void *appstate)
     // Render UI if something changed
     if (GUI.displayManager.uiChanged)
     {
+        printf("layout\n");
+        timer_start();
         NU_Layout();
+        timer_stop();
         NU_Mouse_Hover();
+
+        printf("draw\n");
+        timer_start();
         NU_Draw();
-        CheckForResizeEvents();
+        timer_stop();
+
+        printf("resize events\n");
+        timer_start();
+        TriggerAllResizeEvents();
+        timer_stop();
         GUI.displayManager.uiChanged = false;
     }
 
@@ -304,7 +312,6 @@ int TimerHandler(void* args) {
     {
         uint64 shortestRemainingDuration = 100;
 
-        SDL_LockMutex(GUI.guiMutex);
 
         uint64 currentTimeMs = SDL_GetTicks();
         int timerCount = Container_Count(&GUI.timers);
@@ -332,8 +339,6 @@ int TimerHandler(void* args) {
                 }
             }
         }
-
-        SDL_UnlockMutex(GUI.guiMutex);
 
         // Sleep until next timer is due
         if (shortestRemainingDuration < 1) shortestRemainingDuration = 1;
@@ -1184,13 +1189,17 @@ _EXPORT void NU_REMOVE_CLASS(NuNode* node) {
     SetNodeWindowRepaint(nodeP);
 }
 
-_EXPORT void NU_BIND_EVENT(NuNode* node, NuEventType event_type, NU_EventCallback callback, void* args, int widgetID) {
-    NU_Internal_Bind_Event((Node*)(node), args, callback, event_type, widgetID);
+_EXPORT void NU_BIND_EVENT(NuNode* node, NuEventType eventType, NU_EventCallback callback, void* args, int widgetID) {
+    EventSystem_BindEvent((Node*)(node), args, callback, eventType, widgetID);
+}
+
+_EXPORT void NU_UNBIND_EVENT(NuNode* node, NuEventType eventType) {
+    EventSystem_UnbindEvent((Node*)(node), eventType);
 }
 
 _EXPORT int NU_WIDGET(NuNode* widgetRoot,
-    NU_WidgetCreateCallback createCB,
-    NU_WidgetUpdateCallback updateCB,
+    NuWidgetCreateCallback createCB,
+    NuWidgetUpdateCallback updateCB,
     void* createCB_Args,
     void* updateCB_Args)
 {

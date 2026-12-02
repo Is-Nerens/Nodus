@@ -819,7 +819,7 @@ int NU_CreateClippedMonoTextPipeline(DisplayManager* displayManager, NuPipeline*
     bindings[1].stride    = sizeof(ClippedGlyphRenderData);
     bindings[1].inputRate = VK_VERTEX_INPUT_RATE_INSTANCE;
 
-    VkVertexInputAttributeDescription attrs[9] = {0};
+    VkVertexInputAttributeDescription attrs[8] = {0};
 
     attrs[0].location = 0;   // aQuad
     attrs[0].binding  = 0;
@@ -864,16 +864,11 @@ int NU_CreateClippedMonoTextPipeline(DisplayManager* displayManager, NuPipeline*
     attrs[7].format   = VK_FORMAT_R32_UINT;
     attrs[7].offset   = offsetof(ClippedGlyphRenderData, clipLeft);
 
-    attrs[8].location = 8;   // 4 x uint8 radii: TL | TR | BL | BR (bits 0-7, 8-15, 16-23, 24-31)
-    attrs[8].binding  = 1;
-    attrs[8].format   = VK_FORMAT_R32_UINT;
-    attrs[8].offset   = offsetof(ClippedGlyphRenderData, clipRadiusTopLeft);
-
     VkPipelineVertexInputStateCreateInfo vis = {0};
     vis.sType                           = VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO;
     vis.vertexBindingDescriptionCount   = 2;
     vis.pVertexBindingDescriptions      = bindings;
-    vis.vertexAttributeDescriptionCount = 9;
+    vis.vertexAttributeDescriptionCount = 8;
     vis.pVertexAttributeDescriptions    = attrs;
 
     // ---- Input assembly ----
@@ -1316,7 +1311,7 @@ int NU_CreateClippedSubpixelTextPipeline(DisplayManager* displayManager, NuPipel
     bindings[1].stride    = sizeof(ClippedGlyphRenderData);
     bindings[1].inputRate = VK_VERTEX_INPUT_RATE_INSTANCE;
 
-    VkVertexInputAttributeDescription attrs[9] = {0};
+    VkVertexInputAttributeDescription attrs[8] = {0};
 
     attrs[0].location = 0;   // aQuad
     attrs[0].binding  = 0;
@@ -1361,16 +1356,11 @@ int NU_CreateClippedSubpixelTextPipeline(DisplayManager* displayManager, NuPipel
     attrs[7].format   = VK_FORMAT_R32_UINT;
     attrs[7].offset   = offsetof(ClippedGlyphRenderData, clipLeft);
 
-    attrs[8].location = 8;   // 4 x uint8 radii: TL | TR | BL | BR (bits 0-7, 8-15, 16-23, 24-31)
-    attrs[8].binding  = 1;
-    attrs[8].format   = VK_FORMAT_R32_UINT;
-    attrs[8].offset   = offsetof(ClippedGlyphRenderData, clipRadiusTopLeft);
-
     VkPipelineVertexInputStateCreateInfo vis = {0};
     vis.sType                           = VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO;
     vis.vertexBindingDescriptionCount   = 2;
     vis.pVertexBindingDescriptions      = bindings;
-    vis.vertexAttributeDescriptionCount = 9;
+    vis.vertexAttributeDescriptionCount = 8;
     vis.pVertexAttributeDescriptions    = attrs;
 
     // ---- Input assembly ----

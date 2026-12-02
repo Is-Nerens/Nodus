@@ -223,9 +223,6 @@ static void Stylesheet_Tokenise(String src, TokenArray* tokens, Array* textRefs)
                 if (token == STYLE_FONT_CREATION_SELECTOR) { // Special selector context
                     ctx = CSS_TOKENISE_CTX_FONT_CREATION_NAME;
                 }
-                else if (token == STYLE_SCREEN_SELECTOR) {
-                    ctx = CSS_TOKENISE_CTX_SCREEN_SELECTOR_NAME;
-                }
             }
 
             // Variable name definition word completed
@@ -243,31 +240,6 @@ static void Stylesheet_Tokenise(String src, TokenArray* tokens, Array* textRefs)
                 StringCstr(src)[ref.srcIndex + ref.len] = '\0';
                 Array_Push(textRefs, &ref);
                 TokenArray_Add(tokens, STYLE_FONT_NAME);
-            }
-
-            // Screen query name space
-            else if (ctx == CSS_TOKENISE_CTX_SCREEN_SELECTOR_NAME && word.length > 0) {
-
-                // Check for comparators
-                if (word.length == 1 && word.buffer[0] == '>') {
-                    TokenArray_Add(tokens, STYLE_GREATER);
-                }
-                else if (word.length == 1 && word.buffer[0] == '<') {
-                    TokenArray_Add(tokens, STYLE_LESS);
-                }
-                if (word.length == 2 && word.buffer[0] == '>' && word.buffer[1] == '=') {
-                    TokenArray_Add(tokens, STYLE_GREATER_EQUAL);
-                }
-                else if (word.length == 2 && word.buffer[0] == '<'  && word.buffer[1] == '=') {
-                    TokenArray_Add(tokens, STYLE_LESS_EQUAL);
-                }
-                // Tag as screen width value
-                else {
-                    StyleTextRef ref = { tokens->size, i - word.length - 1, word.length };
-                    StringCstr(src)[ref.srcIndex + ref.len] = '\0';
-                    Array_Push(textRefs, &ref);
-                    TokenArray_Add(tokens, STYLE_SCREEN_QUERY_WIDTH);
-                }
             }
 
             // Selector comma

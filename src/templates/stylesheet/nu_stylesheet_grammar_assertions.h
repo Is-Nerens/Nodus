@@ -20,7 +20,6 @@ static int AssertSelectionClosingBraceGrammar(TokenArray* tokens, int i)
     if (i == tokens->size - 1) return 1;
     StylesheetToken next_token = TokenArray_Get(tokens, i+1);
     if (next_token == STYLE_CLASS_SELECTOR ||
-        next_token == STYLE_ID_SELECTOR ||
         Stylesheet_IsTagSelectorToken(next_token) ||
         next_token == STYLE_FONT_CREATION_SELECTOR ||
         next_token == STYLE_DEFAULT_SELECTOR ||
@@ -104,33 +103,13 @@ static int AssertScrollThumbSelectorGrammar(TokenArray* tokens, int i)
     return 0;
 }
 
-static int AssertScreenSelectorGrammar(TokenArray* tokens, int i)
-{
-    // ENFORCE RULE: NEXT TOKEN MUST BE A COMPARISON OPERATOR
-    // ENFORCE RULE: FOLLOWING TOKEN MUST BE A STYLE_SCREEN_QUERY_WIDTH
-    // ENFORCE RULE: FOLLOWING TOKEN MUST BE A SELECTOR OPEN BRACE
-    if (i < tokens->size - 2)
-    {
-        StylesheetToken next_token = TokenArray_Get(tokens, i+1);
-        StylesheetToken following_token = TokenArray_Get(tokens, i+2);
-        StylesheetToken third_token = TokenArray_Get(tokens, i+3);
-        if ((next_token == STYLE_GREATER ||
-            next_token == STYLE_LESS ||
-            next_token == STYLE_GREATER_EQUAL ||
-            next_token == STYLE_LESS_EQUAL) &&
-            following_token == STYLE_SCREEN_QUERY_WIDTH && third_token == STYLE_SELECTOR_OPEN_BRACE) return 1;
-    }
-    ErrorSystem_AddError(&GUI.errorSystem, "<CSS Error> Expected [camparator (>, <, >=, <=), screen width (int), open brace '{'}]  ','");
-    return 0;
-}
-
 static int AssertSelectorCommaGrammar(TokenArray* tokens, int i)
 {
     // ENFORCE RULE: NEXT TOKEN MUST BE A SELECTOR
     if (i < tokens->size - 1)
     {
         StylesheetToken next_token = TokenArray_Get(tokens, i+1);
-        if (next_token == STYLE_CLASS_SELECTOR || next_token == STYLE_ID_SELECTOR || Stylesheet_IsTagSelectorToken(next_token)) return 1;
+        if (next_token == STYLE_CLASS_SELECTOR || Stylesheet_IsTagSelectorToken(next_token)) return 1;
     }
     ErrorSystem_AddError(&GUI.errorSystem, "<CSS Error> Expected selector after comma ','");
     return 0;

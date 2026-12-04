@@ -6,7 +6,9 @@
 #include <stdbool.h>
 #include <stddef.h>
 
-// Import macro
+// --------------------
+// --- Import Macro ---
+// --------------------
 #if defined(_WIN64)
     #define _IMPORT __declspec(dllimport)
 #elif defined(__APPLE__) || defined(__linux__)
@@ -19,8 +21,9 @@
 extern "C" {
 #endif
 
-
-/* Node type opaque definitions */
+// ----------------------------
+// --- Opaque Node Pointers ---
+// ----------------------------
 typedef struct NuNode NuNode;
 typedef struct NuWindow NuWindow;
 typedef struct NuBox NuBox;
@@ -33,8 +36,23 @@ typedef struct NuTable NuTable;
 typedef struct NuThead NuThead;
 typedef struct NuRow NuRow;
 
+// -----------------------------
+// --- Node Type Definitions ---
+// -----------------------------
+#define NU_TYPE_WINDOW 0
+#define NU_TYPE_BOX    1
+#define NU_TYPE_BUTTON 2
+#define NU_TYPE_INPUT  3
+#define NU_TYPE_CANVAS 4
+#define NU_TYPE_IMAGE  5
+#define NU_TYPE_TABLE  6
+#define NU_TYPE_THEAD  7
+#define NU_TYPE_ROW    8
+#define NU_TYPE_FRAME  9
+
 /* Node type definitions */
-typedef struct NuBaseReadonly {
+typedef struct NuBaseReadonly
+{
     uint16_t preferredWidth, preferredHeight;
     uint16_t minWidth, maxWidth;
     uint16_t minHeight, maxHeight;
@@ -54,7 +72,8 @@ typedef struct NuNodelist
     NuNode** nodes;
 } NuNodelist;
 
-typedef struct NuColor {
+typedef struct NuColor
+{
     uint8_t r, g, b, a;
 } NuColor;
 
@@ -259,23 +278,64 @@ typedef enum NuGamepadcode
     NU_GAMEPAD_AXIS_TRIGGERRIGHT    = 5,
 } NuGamepadcode;
 
-typedef enum NuMouseCode {
+typedef enum NuMouseCode
+{
     NU_MOUSE_LEFT,
     NU_MOUSE_RIGHT,
     NU_MOUSE_MIDDLE
 } NuMousecode;
 
-#define NU_TYPE_WINDOW 0
-#define NU_TYPE_BOX    1
-#define NU_TYPE_BUTTON 2
-#define NU_TYPE_INPUT  3
-#define NU_TYPE_CANVAS 4
-#define NU_TYPE_IMAGE  5
-#define NU_TYPE_TABLE  6
-#define NU_TYPE_THEAD  7
-#define NU_TYPE_ROW    8
-#define NU_TYPE_FRAME  9
+// ------------------------
+// --- Stylesheet Enums ---
+// ------------------------
+enum NuStyleDirValue
+{
+    NU_STYLE_DIR_HORIZONTAL,
+    NU_STYLE_DIR_VERTICAL
+};
 
+enum NuStyleGrowValue
+{
+    NU_STYLE_GROW_HORIZONTAL,
+    NU_STYLE_GROW_VERTICAL,
+    NU_STYLE_GROW_BOTH,
+    NU_STYLE_GROW_NONE
+};
+
+enum NuStyleOverflowVerticalValue
+{
+    NU_STYLE_OVERFLOW_VERTICAL_SCROLL,
+    NU_STYLE_OVERFLOW_VERTICAL_SCROLL_OVERLAY,
+    NU_STYLE_OVERFLOW_VERTICAL_HIDDEN,
+    NU_STYLE_OVERFLOW_VERTICAL_VISIBLE,
+};
+
+enum NuStyleOverflowHorizontalValue
+{
+    NU_STYLE_OVERFLOW_HORIZONTAL_SCROLL,
+    NU_STYLE_OVERFLOW_HORIZONTAL_SCROLL_OVERLAY,
+    NU_STYLE_OVERFLOW_HORIZONTAL_HIDDEN,
+    NU_STYLE_OVERFLOW_HORIZONTAL_VISIBLE,
+};
+
+enum NuStylePositionValue
+{
+    NU_STYLE_POSITION_RELATIVE,
+    NU_STYLE_POSITION_ABSOLUTE
+};
+
+enum NuStyleAlignValue
+{
+  NU_STYLE_ALIGN_LEFT,
+  NU_STYLE_ALIGN_CENTER,
+  NU_STYLE_ALIGN_RIGHT,
+  NU_STYLE_ALIGN_TOP,
+  NU_STYLE_ALIGN_BOTTOM,
+};
+
+// ---------------------
+// --- Event Structs ---
+// ---------------------
 typedef struct NuEventInfoMouse
 {
     int mouseBtn;
@@ -322,18 +382,26 @@ typedef struct NuEvent
     NuEventType eventType;
 } NuEvent;
 
+// ----------------------
+// --- Canvas Structs ---
+// ----------------------
 typedef enum NuCanvasRenderType {
     NU_CANVAS_TYPE_UNBUFFERED,
     NU_CANVAS_TYPE_BUFFERED_NO_MSAA,
     NU_CANVAS_TYPE_BUFFERED_MSAA_4X,
 } NuCanvasRenderType;
 
+// ----------------------------
+// --- Callback Definitions ---
+// ----------------------------
 typedef void (*NuEventCallback)(NuEvent event, void* args);
 typedef void (*NuCallback)(void* args);
 typedef void (*NuWidgetCreateCallback)(NuNode* root, int widgetID, void* args);
 typedef void (*NuWidgetUpdateCallback)(NuNode* root, void* args, const NuEvent* event);
 
-
+// ---------------------
+// --- App Functions ---
+// ---------------------
 typedef struct {
     const char* xmlPath;
     const char* cssPath;
@@ -342,22 +410,17 @@ typedef struct {
     void* InitArgs;
     void* QuitArgs;
 } NuConfig;
-
-// UI functions
 _IMPORT int NU_CREATE_GUI(NuConfig* config);
 _IMPORT int NU_ADD_TIMER(uint32_t intervalMs, NuCallback callback, void* args);
 _IMPORT void NU_REMOVE_TIMER(int timer);
 _IMPORT void NU_SET_FRAME_CALLBACK(NuCallback callback, void* args);
 _IMPORT void NU_REMOVE_FRAME_CALLBACK();
-
-// Error functions
 _IMPORT void NU_CLEAR_ERRORS(void);
 _IMPORT const char* NU_GET_NEXT_ERROR(void);
 
-// Screen query functions
-_IMPORT void NU_GET_SCREEN_DIMENSIONS(const NuNode* node, int* screenWidthOut, int* screenHeightOut);
-
-// Cursor functions
+// ------------------------
+// --- Cursor Functions ---
+// ------------------------
 _IMPORT void NU_SET_CURSOR_DEFAULT(void);
 _IMPORT void NU_SET_CURSOR_POINTER(void);
 _IMPORT void NU_SET_CURSOR_TEXT(void);
@@ -369,47 +432,157 @@ _IMPORT void NU_SET_CURSOR_EW_RESIZE(void);
 _IMPORT void NU_SET_CURSOR_NWSE_RESIZE(void);
 _IMPORT void NU_SET_CURSOR_NESW_RESIZE(void);
 
-// Node traversal
+// -----------------------------
+// --- Input Query Functions ---
+// -----------------------------
+_IMPORT bool NU_MOUSE_DOWN(NuMousecode mousecode);
+_IMPORT bool NU_MOUSE_UP(NuMousecode mousecode);
+_IMPORT bool NU_MOUSE_PRESSED(NuMousecode mousecode);
+_IMPORT bool NU_KEY_PRESSED(NuKeycode keycode);
+_IMPORT bool NU_GAMEPAD_PRESSED(uint8_t gamepadID, NuGamepadcode gamepadcode);
+_IMPORT void NU_GAMEPAD_L_STICK(uint8_t gamepadID, float* x, float* y);
+_IMPORT void NU_GAMEPAD_R_STICK(uint8_t gamepadID, float* x, float* y);
+_IMPORT float NU_GAMEPAD_L_TRIGGER(uint8_t gamepadID);
+_IMPORT float NU_GAMEPAD_R_TRIGGER(uint8_t gamepadID);
+
+
+// -----------------------
+// --- Style Functions ---
+// -----------------------
+_IMPORT void NU_SET_CLASS(NuNode* node, const char* class);
+_IMPORT void NU_REMOVE_CLASS(NuNode* node);
+
+_IMPORT void NU_LOAD_FONT(const char* name, int size, int weight, const char* filepathTTF);
+
+_IMPORT int NU_CLASS_STYLE(const char* class);
+_IMPORT int NU_CLASS_HOVER_STYLE(int classStyleID);
+_IMPORT int NU_CLASS_PRESS_STYLE(int classStyleID);
+_IMPORT int NU_CLASS_FOCUS_STYLE(int classStyleID);
+
+_IMPORT int NU_DEFAULT_STYLE();
+_IMPORT int NU_WINDOW_TYPE_STYLE();
+_IMPORT int NU_WINDOW_TYPE_HOVER_STYLE();
+_IMPORT int NU_WINDOW_TYPE_PRESS_STYLE();
+_IMPORT int NU_BOX_TYPE_STYLE();
+_IMPORT int NU_BOX_TYPE_HOVER_STYLE();
+_IMPORT int NU_BOX_TYPE_PRESS_STYLE();
+_IMPORT int NU_BUTTON_TYPE_STYLE();
+_IMPORT int NU_BUTTON_TYPE_HOVER_STYLE();
+_IMPORT int NU_BUTTON_TYPE_PRESS_STYLE();
+_IMPORT int NU_INPUT_TYPE_STYLE();
+_IMPORT int NU_INPUT_TYPE_HOVER_STYLE();
+_IMPORT int NU_INPUT_TYPE_PRESS_STYLE();
+_IMPORT int NU_INPUT_TYPE_FOCUS_STYLE();
+_IMPORT int NU_CANVAS_TYPE_STYLE();
+_IMPORT int NU_CANVAS_TYPE_HOVER_STYLE();
+_IMPORT int NU_CANVAS_TYPE_PRESS_STYLE();
+_IMPORT int NU_IMAGE_TYPE_STYLE();
+_IMPORT int NU_IMAGE_TYPE_HOVER_STYLE();
+_IMPORT int NU_IMAGE_TYPE_PRESS_STYLE();
+_IMPORT int NU_TABLE_TYPE_STYLE();
+_IMPORT int NU_TABLE_TYPE_HOVER_STYLE();
+_IMPORT int NU_TABLE_TYPE_PRESS_STYLE();
+_IMPORT int NU_THEAD_TYPE_STYLE();
+_IMPORT int NU_THEAD_TYPE_HOVER_STYLE();
+_IMPORT int NU_THEAD_TYPE_PRESS_STYLE();
+_IMPORT int NU_ROW_TYPE_STYLE();
+_IMPORT int NU_ROW_TYPE_HOVER_STYLE();
+_IMPORT int NU_ROW_TYPE_PRESS_STYLE();
+_IMPORT int NU_FRAME_TYPE_STYLE();
+_IMPORT int NU_FRAME_TYPE_HOVER_STYLE();
+_IMPORT int NU_FRAME_TYPE_PRESS_STYLE();
+
+_IMPORT void NU_STYLE_DIR(int styleID, enum NuStyleDirValue value);
+_IMPORT void NU_STYLE_GROW(int styleID, enum NuStyleGrowValue value);
+_IMPORT void NU_STYLE_OVERFLOW_VERTICAL(int styleID, enum NuStyleOverflowVerticalValue value);
+_IMPORT void NU_STYLE_OVERFLOW_HORIZONTAL(int styleID, enum NuStyleOverflowHorizontalValue value);
+_IMPORT void NU_STYLE_POSITION(int styleID, enum NuStylePositionValue value);
+_IMPORT void NU_STYLE_HIDE(int styleID, bool value);
+_IMPORT void NU_STYLE_IGNORE_MOUSE(int styleID, bool value);
+_IMPORT void NU_STYLE_GAP(int styleID, uint8_t value);
+_IMPORT void NU_STYLE_WIDTH(int styleID, uint16_t value);
+_IMPORT void NU_STYLE_MIN_WIDTH(int styleID, uint16_t value);
+_IMPORT void NU_STYLE_MAX_WIDTH(int styleID, uint16_t value);
+_IMPORT void NU_STYLE_HEIGHT(int styleID, uint16_t value);
+_IMPORT void NU_STYLE_MIN_HEIGHT(int styleID, uint16_t value);
+_IMPORT void NU_STYLE_MAX_HEIGHT(int styleID, uint16_t value);
+_IMPORT void NU_STYLE_ALIGN_HORIZONTAL(int styleID, enum NuStyleAlignValue value);
+_IMPORT void NU_STYLE_ALIGN_VERTICAL(int styleID, enum NuStyleAlignValue value);
+_IMPORT void NU_STYLE_TEXT_ALIGN_HORIZONTAL(int styleID, enum NuStyleAlignValue value);
+_IMPORT void NU_STYLE_TEXT_ALIGN_VERTICAL(int styleID, enum NuStyleAlignValue value);
+_IMPORT void NU_STYLE_LEFT(int styleID, int16_t value);
+_IMPORT void NU_STYLE_RIGHT(int styleID, int16_t value);
+_IMPORT void NU_STYLE_TOP(int styleID, int16_t value);
+_IMPORT void NU_STYLE_BOTTOM(int styleID, int16_t value);
+_IMPORT void NU_STYLE_BACKGROUND(int styleID, NuColor color);
+_IMPORT void NU_STYLE_BACKGROUND_NONE(int styleID);
+_IMPORT void NU_STYLE_BORDER_COLOR(int styleID, NuColor color);
+_IMPORT void NU_STYLE_TEXT_COLOR(int styleID, NuColor color);
+_IMPORT void NU_STYLE_BORDER(int styleID, uint8_t value);
+_IMPORT void NU_STYLE_BORDER_HAIRLINE(int styleID);
+_IMPORT void NU_STYLE_BORDER_TOP(int styleID, uint8_t value);
+_IMPORT void NU_STYLE_BORDER_TOP_HAIRLINE(int styleID);
+_IMPORT void NU_STYLE_BORDER_BOTTOM(int styleID, uint8_t value);
+_IMPORT void NU_STYLE_BORDER_BOTTOM_HAIRLINE(int styleID);
+_IMPORT void NU_STYLE_BORDER_LEFT(int styleID, uint8_t value);
+_IMPORT void NU_STYLE_BORDER_LEFT_HAIRLINE(int styleID);
+_IMPORT void NU_STYLE_BORDER_RIGHT(int styleID, uint8_t value);
+_IMPORT void NU_STYLE_BORDER_RIGHT_HAIRLINE(int styleID);
+_IMPORT void NU_STYLE_BORDER_RADIUS(int styleID, uint8_t value);
+_IMPORT void NU_STYLE_BORDER_RADIUS_TOP_LEFT(int styleID, uint8_t value);
+_IMPORT void NU_STYLE_BORDER_RADIUS_TOP_RIGHT(int styleID, uint8_t value);
+_IMPORT void NU_STYLE_BORDER_RADIUS_BOTTOM_LEFT(int styleID, uint8_t value);
+_IMPORT void NU_STYLE_BORDER_RADIUS_BOTTOM_RIGHT(int styleID, uint8_t value);
+_IMPORT void NU_STYLE_PADDING(int styleID, uint8_t value);
+_IMPORT void NU_STYLE_PADDING_TOP(int styleID, uint8_t value);
+_IMPORT void NU_STYLE_PADDING_BOTTOM(int styleID, uint8_t value);
+_IMPORT void NU_STYLE_PADDING_LEFT(int styleID, uint8_t value);
+_IMPORT void NU_STYLE_PADDING_RIGHT(int styleID, uint8_t value);
+_IMPORT void NU_STYLE_FONT(int styleID, const char* name);
+
+// Stable base node member variable read access
+_IMPORT const NuBaseReadonly* NU_BASE_GET(const NuNode* node);
+
+
+// --------------------------------
+// --- Node Retrieval Functions ---
+// --------------------------------
+_IMPORT NuWindow* NU_ROOT_NODE();
+_IMPORT NuNode* NU_HOVERED_NODE();
+_IMPORT NuNode* NU_NODE_WITH_ID(const char* id);
+_IMPORT NuNodelist NU_NODES_WITH_CLASS(const char* const class);
+_IMPORT NuNodelist NU_NODES_WITH_TYPE(uint8_t type);
+_IMPORT NuNodelist NU_DESCENDENTS_WITH_CLASS(const NuNode* node, const char* const class);
+_IMPORT NuNodelist NU_DESCENDENTS_WITH_TYPE(const NuNode* node, uint8_t type);
+_IMPORT NuNode* NU_FIRST_DESCENDENT_WITH_CLASS(const NuNode* node, const char* class);
+_IMPORT NuNode* NU_FIRST_DESCENDENT_WITH_TYPE(const NuNode* node, uint8_t type);
+_IMPORT NuNodelist NU_CHILDREN(const NuNode* node);
+_IMPORT void NU_NODELIST_FREE(NuNodelist* nodelist);
+
+// --------------------------------
+// --- Node Traversal Functions ---
+// --------------------------------
 /** Returns the parent of a node. */
 _IMPORT NuNode* NU_PARENT(const NuNode* node);
-
 /**
  * Returns the child of a node at a given index.
  * The return value will be NULL if the child does not exist.
  */
 _IMPORT NuNode* NU_CHILD(const NuNode* node, uint32_t childIndex);
-
 /**
  * Returns the next adjacent sibling of a node within its parent.
  * The return value will be NULL if the next sibling does not exist.
  */
 _IMPORT NuNode* NU_NEXT_SIBLING(const NuNode* node);
-
 /**
  * Returns the previous adjacent sibling of a node within its parent.
  * The return value will be NULL if the previous sibling does not exist.
  */
 _IMPORT NuNode* NU_PREVIOUS_SIBLING(const NuNode* node);
 
-// Node queries
-/**
- * Returns a node's type.
- * e.g. NU_TYPE_WINDOW for a window node.
- */
-_IMPORT uint8_t NU_TYPE(const NuNode* node);
-
-/**
- * Returns the number of children that a node has.
- */
-_IMPORT uint32_t NU_CHILD_COUNT(const NuNode* node);
-
-/**
- * Returns a boolean indicating the visibility of a node.
- */
-_IMPORT bool NU_IS_SHOWN(const NuNode* node);
-
-// Node creation functions
-
+// -------------------------------
+// --- Node Creation Functions ---
+// -------------------------------
 /**
  * Creates a window node.
  * It is appended as the last child of parent.
@@ -439,47 +612,64 @@ _IMPORT NuButton* NU_BUTTON(NuNode* parent);
  * It is appended as the last child of parent.
  */
 _IMPORT NuInput* NU_INPUT(NuNode* parent);
-
 /**
  * Creates a canvas node.
  * It is appended as the last child of parent.
  */
 _IMPORT NuCanvas* NU_CANVAS(NuNode* parent);
-
 /**
  * Creates an image node.
  * It is appended as the last child of parent.
  */
 _IMPORT NuImage* NU_IMAGE(NuNode* parent);
-
 /**
  * Creates a table node.
  * It is appended as the last child of parent.
  */
 _IMPORT NuTable* NU_TABLE(NuNode* parent);
-
 /**
  * Creates a table header node.
  * It is appended as the last child of parent.
  */
 _IMPORT NuThead* NU_THEAD(NuNode* parent);
-
 /**
  * Creates a row node.
  * It is appended as the last child of parent.
  */
 _IMPORT NuRow* NU_ROW(NuNode* parent);
-
 /**
  * Deletes a node in place.
  * Maintains the order of siblings.
  */
 _IMPORT void NU_DELETE_NODE(NuNode* node);
 
-// Stable base node member variable read access
-_IMPORT const NuBaseReadonly* NU_BASE_GET(const NuNode* node);
 
-// Generic node set functions
+// Node queries
+/**
+ * Returns a node's type.
+ * e.g. NU_TYPE_WINDOW for a window node.
+ */
+_IMPORT uint8_t NU_TYPE(const NuNode* node);
+
+/**
+ * Returns the number of children that a node has.
+ */
+_IMPORT uint32_t NU_CHILD_COUNT(const NuNode* node);
+
+/**
+ * Returns a boolean indicating the visibility of a node.
+ */
+_IMPORT bool NU_IS_SHOWN(const NuNode* node);
+
+
+// ------------------------------
+// --- Generic Node Functions ---
+// ------------------------------
+_IMPORT void NU_BIND_EVENT(NuNode* node, NuEventType event, NuEventCallback callback, void* args, int widgetID);
+_IMPORT void NU_UNBIND_EVENT(NuNode* node, NuEventType eventType);
+
+_IMPORT void NU_GET_SCREEN_DIMENSIONS(const NuNode* node, int* screenWidthOut, int* screenHeightOut);
+
 _IMPORT void NU_SET_PREFERRED_WIDTH(NuNode* node, uint16_t preferredWidth);
 _IMPORT void NU_SET_PREFERRED_HEIGHT(NuNode* node, uint16_t preferredHeight);
 _IMPORT void NU_SET_MIN_WIDTH(NuNode* node, uint16_t minWidth);
@@ -507,59 +697,37 @@ _IMPORT void NU_SET_BACKGROUND_COLOR(NuNode* node, NuColor color);
 _IMPORT void NU_SET_BORDER_COLOR(NuNode* node, NuColor color);
 _IMPORT void NU_SET_TEXT_COLOR(NuNode* node, NuColor color);
 
-// Node type specific set functions
+_IMPORT int NU_DOES_DESCEND(const NuNode* node, const NuNode* ancestor);
+_IMPORT void NU_SHOW(NuNode* node);
+_IMPORT void NU_HIDE(NuNode* node);
+_IMPORT void NU_OVERRIDE_GROW_VERTICAL(NuNode* node);
+_IMPORT void NU_OVERRIDE_GROW_HORIZONTAL(NuNode* node);
+_IMPORT void NU_OVERRIDE_GROW_BOTH(NuNode* node);
+_IMPORT void NU_OVERRIDE_GROW_NONE(NuNode* node);
+_IMPORT void NU_OVERRIDE_GROW_IGNORE_STYLESHEET(NuNode* node);
+_IMPORT void NU_OVERRIDE_GROW_ENABLE_STYLESHEET(NuNode* node);
+_IMPORT void NU_BACKGROUND_VISIBILITY_SHOWN(NuNode* node);
+_IMPORT void NU_BACKGROUND_VISIBILITY_HIDDEN(NuNode* node);
+_IMPORT void NU_BACKGROUND_VISIBILITY_IGNORE_STYLESHEET(NuNode* node);
+_IMPORT void NU_BACKGROUND_VISIBILITY_ENABLE_STYLESHEET(NuNode* node);
+_IMPORT void NU_SHIFT_NODE_IN_PARENT(NuNode* node, int index);
+_IMPORT void NU_REPARENT_NODE(NuNode* node, NuNode* newParent);
+
+// ------------------------------------
+// --- Node Type Specific Functions ---
+// ------------------------------------
 _IMPORT void NU_BOX_SET_TEXT_CONTENT(NuBox* box, char* string);
 _IMPORT void NU_BUTTON_SET_TEXT_CONTENT(NuButton* button, char* string);
 _IMPORT void NU_INPUT_SET_TEXT_CONTENT(NuInput* input, char* string);
 _IMPORT void NU_WINDOW_SET_TITLE(NuWindow* window, const char* string);
 _IMPORT void NU_WINDOW_SET_FULLSCREEN(NuWindow* window);
 _IMPORT void NU_WINDOW_SET_WINDOWED(NuWindow* window);
-
-// Special node type functions
 _IMPORT void NU_INPUT_FOCUS(NuInput* node);
 _IMPORT const char* NU_INPUT_GET_TEXT_CONTENT(const NuInput* input);
 
-
-// Generic node functions
-_IMPORT NuNode* NU_HOVERED_NODE();
-_IMPORT int NU_DOES_DESCEND(const NuNode* node, const NuNode* ancestor);
-_IMPORT void NU_SHOW(NuNode* node);
-_IMPORT void NU_HIDE(NuNode* node);
-_IMPORT void NU_GROW_VERTICAL(NuNode* node);
-_IMPORT void NU_GROW_HORIZONTAL(NuNode* node);
-_IMPORT void NU_GROW_BOTH(NuNode* node);
-_IMPORT void NU_GROW_NONE(NuNode* node);
-_IMPORT void NU_GROW_IGNORE_STYLESHEET(NuNode* node);
-_IMPORT void NU_GROW_ENABLE_STYLESHEET(NuNode* node);
-_IMPORT void NU_BACKGROUND_VISIBILITY_SHOWN(NuNode* node);
-_IMPORT void NU_BACKGROUND_VISIBILITY_HIDDEN(NuNode* node);
-_IMPORT void NU_BACKGROUND_VISIBILITY_IGNORE_STYLESHEET(NuNode* node);
-_IMPORT void NU_BACKGROUND_VISIBILITY_ENABLE_STYLESHEET(NuNode* node);
-_IMPORT void NU_SET_CLASS(NuNode* node, const char* class);
-_IMPORT void NU_REMOVE_CLASS(NuNode* node);
-_IMPORT void NU_SHIFT_NODE_IN_PARENT(NuNode* node, int index);
-_IMPORT void NU_REPARENT_NODE(NuNode* node, NuNode* newParent);
-_IMPORT void NU_BIND_EVENT(
-  NuNode* node,
-  NuEventType event,
-  NuEventCallback callback,
-  void* args,
-  int widgetID
-);
-_IMPORT void NU_UNBIND_EVENT(NuNode* node, NuEventType eventType);
-
-// Node retrieval functions
-_IMPORT NuNode* NU_NODE_WITH_ID(const char* id);
-_IMPORT NuNodelist NU_NODES_WITH_CLASS(const char* const class);
-_IMPORT NuNodelist NU_NODES_WITH_TYPE(uint8_t type);
-_IMPORT NuNodelist NU_DESCENDENTS_WITH_CLASS(const NuNode* node, const char* const class);
-_IMPORT NuNodelist NU_DESCENDENTS_WITH_TYPE(const NuNode* node, uint8_t type);
-_IMPORT NuNode* NU_FIRST_DESCENDENT_WITH_CLASS(const NuNode* node, const char* class);
-_IMPORT NuNode* NU_FIRST_DESCENDENT_WITH_TYPE(const NuNode* node, uint8_t type);
-_IMPORT NuNodelist NU_CHILDREN(const NuNode* node);
-_IMPORT void NU_NODELIST_FREE(NuNodelist* nodelist);
-
-// Widget functions
+// ------------------------
+// --- Widget Functions ---
+// ------------------------
 _IMPORT int NU_WIDGET(NuNode* widgetRoot,
     NuWidgetCreateCallback createCB,
     NuWidgetUpdateCallback updateCB,
@@ -569,7 +737,9 @@ _IMPORT int NU_WIDGET(NuNode* widgetRoot,
 _IMPORT void NU_WIDGET_UPDATE(int widgetID);
 _IMPORT void NU_WIDGET_DELETE(int widgetID, bool deleteRoot);
 
-// Canvas functions
+// ------------------------
+// --- Canvas Functions ---
+// ------------------------
 _IMPORT int NU_CANVAS_CTX(const NuCanvas* canvasNode);
 _IMPORT void NU_CANVAS_CLEAR(int contextID);
 _IMPORT float NU_CANVAS_WIDTH(int contextID);
@@ -649,21 +819,6 @@ _IMPORT float NU_CANVAS_LEN_TEXT_WIDTH(
     size_t stringLen
 );
 _IMPORT float NU_CANVAS_TEXT_LINE_HEIGHT(int context);
-
-
-
-
-
-
-_IMPORT bool NU_MOUSE_DOWN(NuMousecode mousecode);
-_IMPORT bool NU_MOUSE_UP(NuMousecode mousecode);
-_IMPORT bool NU_MOUSE_PRESSED(NuMousecode mousecode);
-_IMPORT bool NU_KEY_PRESSED(NuKeycode keycode);
-_IMPORT bool NU_GAMEPAD_PRESSED(uint8_t gamepadID, NuGamepadcode gamepadcode);
-_IMPORT void NU_GAMEPAD_L_STICK(uint8_t gamepadID, float* x, float* y);
-_IMPORT void NU_GAMEPAD_R_STICK(uint8_t gamepadID, float* x, float* y);
-_IMPORT float NU_GAMEPAD_L_TRIGGER(uint8_t gamepadID);
-_IMPORT float NU_GAMEPAD_R_TRIGGER(uint8_t gamepadID);
 
 
 #ifdef __cplusplus

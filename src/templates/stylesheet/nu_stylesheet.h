@@ -14,11 +14,10 @@ void Stylesheet_Init(Stylesheet* ss)
     Array_Init(&ss->fontJobs, sizeof(Stylesheet_FontLoadJob), 8);
     LinearStringmap_Init(&ss->classIndexMap, sizeof(int), 256, 2048);
     LinearStringmap_Init(&ss->idIndexMap, sizeof(int), 256, 2048);
-    LinearStringmap_Init(&ss->fontNameIndexMap, sizeof(int), 16, 256);
+    LinearStringmap_Init(&ss->fontNameIndexMap, sizeof(uint8), 16, 256);
 
     // Create default style item (at index 0)
-    StyleItem* item = Array_PushEmpty(&ss->items);
-    memset(item, 0, sizeof(StyleItem)); // zero base
+    StyleItem* item = Array_PushEmptyZero(&ss->items);
     item->propertyFlags = ~(uint64_t)0; // apply all properties
     item->propertyFlags &= ~PROPERTY_FLAG_IMAGE; // do not apply certain properties
     item->propertyFlags &= ~PROPERTY_FLAG_HIDDEN;
@@ -98,14 +97,6 @@ void Stylesheet_Init(Stylesheet* ss)
     StyleItem* framePressStyle = Array_PushEmptyZero(&ss->items);
     StyleItem* frameFocusStyle = Array_PushEmptyZero(&ss->items);
 
-    // Set variation chain to none
-    for (int i=0; i<Array_Length(&ss->items); i++) {
-        StyleItem* item = Array_Get(&ss->items, i);
-        item->hoverPseudoItemIndex = -1;
-        item->pressPseudoItemIndex = -1;
-        item->focusPseudoItemIndex = -1;
-    }
-
     // Set default scrollbar styles
     memset(&ss->scrollbarStyle, 0, sizeof(Stylesheet_Scrollbar_Style)); // zero base
     ss->scrollbarStyle.baseThumb.styleFlags = ~(uint16)0; // Set all flags
@@ -154,8 +145,6 @@ int Stylesheet_Create(
     ImageResourceManager* imageResourceManager,
     DisplayManager* displayManager)
 {
-    Stylesheet_Init(stylesheet);
-
     // Load CSS file into memory
     String src = FileReadUTF8(filepath);
     if (src == NULL) return 0;

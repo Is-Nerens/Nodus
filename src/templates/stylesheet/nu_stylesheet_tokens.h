@@ -120,17 +120,12 @@ typedef enum StylesheetToken
     STYLE_FOCUS_PSEUDO,
 
     // --- Other tokens ---
-    STYLE_ID_SELECTOR,
     STYLE_CLASS_SELECTOR,
 
     STYLE_PSEUDO_COLON,
     STYLE_SELECTOR_COMMA,
     STYLE_SELECTOR_OPEN_BRACE,
     STYLE_SELECTOR_CLOSE_BRACE,
-    STYLE_GREATER,
-    STYLE_LESS,
-    STYLE_GREATER_EQUAL,
-    STYLE_LESS_EQUAL,
     STYLE_PROPERTY_ASSIGNMENT,
     STYLE_PROPERTY_VALUE,
     STYLE_VARIABLE_NAME,
@@ -178,7 +173,6 @@ enum StylesheetTokeniseCtx
     CSS_TOKENISE_CTX_PROPERTY_VALUE_STRING_ESCAPE_CHAR,
     CSS_TOKENISE_CTX_VARIABLE_NAME_DEFINE,
     CSS_TOKENISE_CTX_CLASS_SELECTOR_NAME,
-    CSS_TOKENISE_CTX_ID_SELECTOR_NAME,
     CSS_TOKENISE_CTX_PSEUDO_NAME,
     CSS_TOKENISE_CTX_FONT_CREATION_NAME,
 };
@@ -272,7 +266,6 @@ void PrintStyleTokenLine(StylesheetToken token)
         case STYLE_FOCUS_PSEUDO:  name = "STYLE_FOCUS_PSEUDO"; break;
 
         // --- Other tokens ---
-        case STYLE_ID_SELECTOR:               name = "STYLE_ID_SELECTOR"; break;
         case STYLE_CLASS_SELECTOR:            name = "STYLE_CLASS_SELECTOR"; break;
         case STYLE_PSEUDO_COLON:              name = "STYLE_PSEUDO_COLON"; break;
         case STYLE_SELECTOR_COMMA:            name = "STYLE_SELECTOR_COMMA"; break;
@@ -368,4 +361,9 @@ static inline int NU_Is_Pseudo_Token(StylesheetToken token)
 int Stylesheet_TagStyleItemIndex(int tag, StylePseudoClass pseudo)
 {
     return 1 + (tag * 4 + pseudo);
+}
+
+bool Stylesheet_IsNotClassStyle(int styleIndex)
+{
+    return styleIndex >= 0 && styleIndex < 41;
 }

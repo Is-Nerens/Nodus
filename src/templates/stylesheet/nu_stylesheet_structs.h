@@ -13,6 +13,7 @@ typedef enum StylePseudoClass
 typedef struct StyleItem
 {
     uint64 propertyFlags;
+    uint32 referenceCount;
     int hoverPseudoItemIndex;
     int pressPseudoItemIndex;
     int focusPseudoItemIndex;
@@ -38,7 +39,47 @@ typedef struct StyleItem
     char horizontalTextAlignment;
     char verticalTextAlignment;
     uint8 inputType;
+    bool updated;
 } StyleItem;
+
+enum NuStyleDirValue {
+    NU_STYLE_DIR_HORIZONTAL,
+    NU_STYLE_DIR_VERTICAL
+};
+
+enum NuStyleGrowValue {
+    NU_STYLE_GROW_HORIZONTAL,
+    NU_STYLE_GROW_VERTICAL,
+    NU_STYLE_GROW_BOTH,
+    NU_STYLE_GROW_NONE
+};
+
+enum NuStyleOverflowVerticalValue {
+    NU_STYLE_OVERFLOW_VERTICAL_SCROLL,
+    NU_STYLE_OVERFLOW_VERTICAL_SCROLL_OVERLAY,
+    NU_STYLE_OVERFLOW_VERTICAL_HIDDEN,
+    NU_STYLE_OVERFLOW_VERTICAL_VISIBLE,
+};
+
+enum NuStyleOverflowHorizontalValue {
+    NU_STYLE_OVERFLOW_HORIZONTAL_SCROLL,
+    NU_STYLE_OVERFLOW_HORIZONTAL_SCROLL_OVERLAY,
+    NU_STYLE_OVERFLOW_HORIZONTAL_HIDDEN,
+    NU_STYLE_OVERFLOW_HORIZONTAL_VISIBLE,
+};
+
+enum NuStylePositionValue {
+    NU_STYLE_POSITION_RELATIVE,
+    NU_STYLE_POSITION_ABSOLUTE
+};
+
+enum NuStyleAlignValue {
+  NU_STYLE_ALIGN_LEFT,
+  NU_STYLE_ALIGN_CENTER,
+  NU_STYLE_ALIGN_RIGHT,
+  NU_STYLE_ALIGN_TOP,
+  NU_STYLE_ALIGN_BOTTOM,
+};
 
 typedef struct StylesheetVariable
 {

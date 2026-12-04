@@ -19,6 +19,23 @@ static void NU_ApplyMinMaxHeightConstraint(Node* node)
     node->base.height = max(node->base.height, node->base.preferredHeight);
 }
 
+static void NU_InitDpiScales()
+{
+    BreadthFirstSearch* bfs = &GUI.bfs;
+    BreadthFirstSearch_Reset(bfs, GUI.tree.root);
+
+    Node* node;
+    while (BreadthFirstSearch_Next(bfs, &node)) {
+        if (node->type == NU_TYPE_WINDOW) {
+            Window* window = DisplayManager_GetNodeWindow(&GUI.displayManager, node);
+            node->inverseDpiScaleMinusOne = (1.0f / window->renderScale) - 1.0f;
+        }
+        else {
+            node->inverseDpiScaleMinusOne = node->parent->inverseDpiScaleMinusOne;
+        }
+    }
+}
+
 static void NU_Prepass(BreadthFirstSearch* bfs)
 {
     Node* node;

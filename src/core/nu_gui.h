@@ -70,6 +70,7 @@ struct NU_GUI
     // Application state
     bool running;
     bool repaint;
+    bool reapplyStylesheet;
 
     // Cursors
     SDL_Cursor* cursorDefault;

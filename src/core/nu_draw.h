@@ -773,6 +773,16 @@ void NU_Draw()
         );
     }
 
+    // Ensure that that there is a text render data array for each font
+    int existingCount = Array_Length(&GUI.perFontTextRenderData);
+    int targetCount = Array_Length(&GUI.stylesheet.fonts);
+    for (int i = existingCount; i < targetCount; i++) {
+        Array* textRenderData = Array_PushEmpty(&GUI.perFontTextRenderData);
+        Array* clippedTextRenderData = Array_PushEmpty(&GUI.perFontClippedTextRenderData);
+        Array_Init(textRenderData, sizeof(GlyphRenderData), 512);
+        Array_Init(clippedTextRenderData, sizeof(ClippedGlyphRenderData), 512);
+    }
+
     Node* focusedInputNode = NULL;
 
     // For each window

@@ -158,30 +158,32 @@ uint64 Stylesheet_ParseProperty(
     {
         // Set layout direction
         case STYLE_LAYOUT_DIRECTION_PROPERTY:
-            switch(text[0])
-            {
-                case 'v':
-                    item->layoutFlags |= LAYOUT_VERTICAL;
-                    propertyFlagsSet |= PROPERTY_FLAG_LAYOUT_DIR; break;
-                    break;
-                case 'h':
-                    propertyFlagsSet |= PROPERTY_FLAG_LAYOUT_DIR; break;
+            if (stringEquals(text, "vertical")) {
+                item->layoutFlags |= LAYOUT_VERTICAL;
+                propertyFlagsSet |= PROPERTY_FLAG_LAYOUT_DIR; break;
+            }
+            else if (stringEquals(text, "horizontal")) {
+                item->layoutFlags &= ~(LAYOUT_VERTICAL);
+                propertyFlagsSet |= PROPERTY_FLAG_LAYOUT_DIR; break;
             }
             break;
 
         // Set growth
         case STYLE_GROW_PROPERTY:
-            switch(text[0])
-            {
-                case 'v': item->layoutFlags |= GROW_VERTICAL; break;
-                case 'h': item->layoutFlags |= GROW_HORIZONTAL; break;
-                case 'b': item->layoutFlags |= (GROW_HORIZONTAL | GROW_VERTICAL); break;
-                default: {
-                    if (stringEquals(text, "none")) item->layoutFlags &= ~(GROW_HORIZONTAL | GROW_VERTICAL);
-                    break;
-                }
+            if (stringEquals(text, "vertical")) {
+                item->layoutFlags |= GROW_VERTICAL;
+                item->layoutFlags &= ~(GROW_HORIZONTAL);
+                propertyFlagsSet |= PROPERTY_FLAG_GROW;
             }
-            propertyFlagsSet |= PROPERTY_FLAG_GROW;
+            else if (stringEquals(text, "horizontal")) {
+                item->layoutFlags |= GROW_HORIZONTAL;
+                item->layoutFlags &= ~(GROW_VERTICAL);
+                propertyFlagsSet |= PROPERTY_FLAG_GROW;
+            }
+            else if (stringEquals(text, "both")) {
+                item->layoutFlags |= GROW_HORIZONTAL | GROW_VERTICAL;
+                propertyFlagsSet |= PROPERTY_FLAG_GROW;
+            }
             break;
 
         // Set overflow behaviour
@@ -235,6 +237,7 @@ uint64 Stylesheet_ParseProperty(
                 item->layoutFlags |= POSITION_ABSOLUTE;
                 propertyFlagsSet |= PROPERTY_FLAG_POSITION_ABSOLUTE;
             } else if (stringEquals(text, "relative")) {
+                item->layoutFlags &= ~(POSITION_ABSOLUTE);
                 propertyFlagsSet |= PROPERTY_FLAG_POSITION_ABSOLUTE;
             }
             break;
@@ -1610,7 +1613,6 @@ int Stylesheet_ParseFonts(Stylesheet* ss, char* src, TokenArray* tokens, Array* 
     int fontWeight = 400;
     char* fontName = NULL;
     char* fontSrc = NULL;
-    Stylesheet_FontLoadJob fontJobs[64]; int fontJobCount = 0;
     int i = 0;
 
     while(i < tokens->size)
@@ -1770,92 +1772,6 @@ int Stylesheet_Parse(
                         else if (pseudoClass == PSEUDO_PRESS) pseudoItemIndex = baseItem->pressPseudoItemIndex;
                         else if (pseudoClass == PSEUDO_FOCUS) pseudoItemIndex = baseItem->focusPseudoItemIndex;
                         else break;
-
-                        // Pseudo item does not exist yet -> create it
-                        if (pseudoItemIndex == -1) {
-
-                            // Create item
-                            StyleItem* pseudoItem = Array_PushEmptyZero(&ss->items);
-                            pseudoItem->hoverPseudoItemIndex = -1;
-                            pseudoItem->pressPseudoItemIndex = -1;
-                            pseudoItem->focusPseudoItemIndex = -1;
-                            int32 itemIndex = Array_Length(&ss->items) - 1;
-
-                            // Give pseudo item index to base item
-                            baseItem = Array_Get(&ss->items, baseItemIndex);
-                            if (pseudoClass == PSEUDO_HOVER) baseItem->hoverPseudoItemIndex = itemIndex;
-                            else if (pseudoClass == PSEUDO_PRESS) baseItem->pressPseudoItemIndex = itemIndex;
-                            else if (pseudoClass == PSEUDO_FOCUS) baseItem->focusPseudoItemIndex = itemIndex;
-
-                            // Add item index to selectors
-                            selectorIndexes[selectorCount++] = itemIndex;
-                        }
-                        else {
-                            // Add item index to selectors
-                            selectorIndexes[selectorCount++] = pseudoItemIndex;
-                        }
-                    }
-                    else return 0;
-                }
-                else return 0;
-                break;
-            }
-            case STYLE_ID_SELECTOR: {
-                if (i < tokens->size - 1)
-                {
-                    enum StylesheetToken next_token = TokenArray_Get(tokens, i+1);
-
-                    // Get id string
-                    textRef = (StyleTextRef*)Array_Get(textRefs, textRefIndex++);
-                    char* idStr = &src[textRef->srcIndex];
-
-                    // Search for item belonging to id
-                    int32 baseItemIndex;
-                    int32* itemIndexGet = LinearStringmap_Get(&ss->idIndexMap, idStr);
-
-                    // Found
-                    if (itemIndexGet) {
-                        baseItemIndex = *itemIndexGet;
-                    }
-                    // Not found -> create it
-                    else {
-                        StyleItem* baseItem = Array_PushEmptyZero(&ss->items);
-                        baseItem->hoverPseudoItemIndex = -1;
-                        baseItem->pressPseudoItemIndex = -1;
-                        baseItem->focusPseudoItemIndex = -1;
-                        baseItemIndex = Array_Length(&ss->items) - 1;
-                        LinearStringmap_Set(&ss->idIndexMap, idStr, &baseItemIndex);
-                    }
-
-                    // If regular id selector
-                    if (next_token == STYLE_SELECTOR_COMMA || next_token == STYLE_SELECTOR_OPEN_BRACE)
-                    {
-                        // Set advance
-                        iAdvance = 1;
-
-                        // Add base item index to selector list
-                        selectorIndexes[selectorCount++] = baseItemIndex;
-                    }
-                    // If id pseudo selector
-                    else if (next_token == STYLE_PSEUDO_COLON && i < tokens->size - 3)
-                    {
-                        // Get pseudo class and set advance
-                        StylePseudoClass pseudoClass;
-                        enum StylesheetToken following_token = TokenArray_Get(tokens, i+2);
-                        enum StylesheetToken third_token = TokenArray_Get(tokens, i+3);
-                        if (NU_Is_Pseudo_Token(following_token) && (third_token == STYLE_SELECTOR_COMMA || third_token == STYLE_SELECTOR_OPEN_BRACE)) {
-                            pseudoClass = Token_To_Pseudo_Class(following_token);
-                        }
-                        else return 0;
-                        iAdvance = 3;
-
-                        // Get pseudo item index from base item if pseudo item exists
-                        int pseudoItemIndex = -1;
-                        StyleItem* baseItem = Array_Get(&ss->items, baseItemIndex);
-                        if (pseudoClass == PSEUDO_HOVER) pseudoItemIndex = baseItem->hoverPseudoItemIndex;
-                        else if (pseudoClass == PSEUDO_PRESS) pseudoItemIndex = baseItem->pressPseudoItemIndex;
-                        else if (pseudoClass == PSEUDO_FOCUS) pseudoItemIndex = baseItem->focusPseudoItemIndex;
-                        else break; // Failure case?
 
                         // Pseudo item does not exist yet -> create it
                         if (pseudoItemIndex == -1) {

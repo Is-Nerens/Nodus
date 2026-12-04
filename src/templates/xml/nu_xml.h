@@ -100,7 +100,24 @@ void NU_Parse_Property(const enum NU_XML_TOKEN token, Node* currentNode, char* p
         // Set class
         case CLASS_PROPERTY: {
             int* itemIndex = LinearStringmap_Get(&GUI.stylesheet.classIndexMap, ptext);
-            if (itemIndex) currentNode->classStyleIndex = *itemIndex;
+
+            // Found class
+            if (itemIndex) {
+                currentNode->classStyleIndex = *itemIndex;
+                StyleItem* item = Array_Get(&GUI.stylesheet.items, *itemIndex);
+                item->referenceCount++;
+            }
+            // Class does not exist -> create it
+            else {
+                StyleItem* newItem = Array_PushEmptyZero(&GUI.stylesheet.items);
+                newItem->hoverPseudoItemIndex = -1;
+                newItem->pressPseudoItemIndex = -1;
+                newItem->focusPseudoItemIndex = -1;
+                newItem->referenceCount++;
+                int newItemIndex = Array_Length(&GUI.stylesheet.items) - 1;
+                LinearStringmap_Set(&GUI.stylesheet.classIndexMap, ptext, &newItemIndex);
+                currentNode->classStyleIndex = newItemIndex;
+            }
             break;
         }
 
@@ -111,6 +128,7 @@ void NU_Parse_Property(const enum NU_XML_TOKEN token, Node* currentNode, char* p
                 currentNode->overrideStyleFlags |= PROPERTY_FLAG_LAYOUT_DIR;
             }
             else if (stringEquals(ptext, "horizontal")) {
+                currentNode->layoutFlags &= ~(LAYOUT_VERTICAL);
                 currentNode->overrideStyleFlags |= PROPERTY_FLAG_LAYOUT_DIR;
             }
             break;
@@ -120,10 +138,12 @@ void NU_Parse_Property(const enum NU_XML_TOKEN token, Node* currentNode, char* p
             if (stringEquals(ptext, "vertical")) {
                 currentNode->overrideStyleFlags |= PROPERTY_FLAG_GROW;
                 currentNode->layoutFlags |= GROW_VERTICAL;
+                currentNode->layoutFlags &= ~(GROW_HORIZONTAL);
             }
             else if (stringEquals(ptext, "horizontal")) {
                 currentNode->overrideStyleFlags |= PROPERTY_FLAG_GROW;
                 currentNode->layoutFlags |= GROW_HORIZONTAL;
+                currentNode->layoutFlags &= ~(GROW_VERTICAL);
             }
             else if (stringEquals(ptext, "both")) {
                 currentNode->overrideStyleFlags |= PROPERTY_FLAG_GROW;
@@ -186,6 +206,10 @@ void NU_Parse_Property(const enum NU_XML_TOKEN token, Node* currentNode, char* p
                 currentNode->overrideStyleFlags |= PROPERTY_FLAG_POSITION_ABSOLUTE;
                 currentNode->layoutFlags |= POSITION_ABSOLUTE;
             }
+            else if (stringEquals(ptext, "relative")) {
+                currentNode->overrideStyleFlags |= PROPERTY_FLAG_POSITION_ABSOLUTE;
+                currentNode->layoutFlags &= ~(POSITION_ABSOLUTE);
+            }
             break;
 
         // Show/hide
@@ -194,6 +218,10 @@ void NU_Parse_Property(const enum NU_XML_TOKEN token, Node* currentNode, char* p
                 currentNode->overrideStyleFlags |= PROPERTY_FLAG_HIDDEN;
                 currentNode->layoutFlags |= HIDDEN;
             }
+            else if (stringEquals(ptext, "false")) {
+                currentNode->overrideStyleFlags |= PROPERTY_FLAG_HIDDEN;
+                currentNode->layoutFlags &= ~(HIDDEN);
+            }
             break;
 
         // Ignore mouse
@@ -201,6 +229,10 @@ void NU_Parse_Property(const enum NU_XML_TOKEN token, Node* currentNode, char* p
             if (stringEquals(ptext, "true")) {
                 currentNode->overrideStyleFlags |= PROPERTY_FLAG_IGNORE_MOUSE;
                 currentNode->layoutFlags |= IGNORE_MOUSE;
+            }
+            else if (stringEquals(ptext, "false")) {
+                currentNode->overrideStyleFlags |= PROPERTY_FLAG_IGNORE_MOUSE;
+                currentNode->layoutFlags &= ~(IGNORE_MOUSE);
             }
             break;
 

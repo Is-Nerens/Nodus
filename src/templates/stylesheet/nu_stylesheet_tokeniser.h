@@ -54,11 +54,6 @@ static void Stylesheet_Tokenise(String src, TokenArray* tokens, Array* textRefs)
             ParserWord_Clear(&word); ctx = CSS_TOKENISE_CTX_CLASS_SELECTOR_NAME; continue; // ^
         }
 
-        // Enter id selector name space
-        if (ctx == CSS_TOKENISE_CTX_GLOBAL && c == '#') {
-            ParserWord_Clear(&word); ctx = CSS_TOKENISE_CTX_ID_SELECTOR_NAME; continue; // ^
-        }
-
         // Property value word completed
         if (ctx == CSS_TOKENISE_CTX_PROPERTY_VALUE && c == ';') {
 
@@ -129,14 +124,6 @@ static void Stylesheet_Tokenise(String src, TokenArray* tokens, Array* textRefs)
                 TokenArray_Add(tokens, STYLE_CLASS_SELECTOR);
             }
 
-            // Id selector word completed -> add text reference and id selector token
-            else if (ctx == CSS_TOKENISE_CTX_ID_SELECTOR_NAME && word.length > 0) {
-                StyleTextRef ref = { tokens->size, i - word.length - 1, word.length };
-                StringCstr(src)[ref.srcIndex + ref.len] = '\0';
-                Array_Push(textRefs, &ref);
-                TokenArray_Add(tokens, STYLE_ID_SELECTOR);
-            }
-
             // Font name word completed > add text reference and font name token
             else if (ctx == CSS_TOKENISE_CTX_FONT_CREATION_NAME && word.length > 0) {
                 StyleTextRef ref = { tokens->size, i - word.length - 1, word.length };
@@ -199,15 +186,6 @@ static void Stylesheet_Tokenise(String src, TokenArray* tokens, Array* textRefs)
                 ctx = CSS_TOKENISE_CTX_GLOBAL;
             }
 
-            // Id selector word completed
-            else if (ctx == CSS_TOKENISE_CTX_ID_SELECTOR_NAME && word.length > 0) {
-                StyleTextRef ref = { tokens->size, i - word.length - 1, word.length };
-                StringCstr(src)[ref.srcIndex + ref.len] = '\0';
-                Array_Push(textRefs, &ref);
-                TokenArray_Add(tokens, STYLE_ID_SELECTOR);
-                ctx = CSS_TOKENISE_CTX_GLOBAL;
-            }
-
             // Pseudo class word completed
             else if (ctx == CSS_TOKENISE_CTX_PSEUDO_NAME && word.length > 0) {
                 TokenArray_Add(tokens, NU_Word_To_Pseudo_Token(word.buffer, word.length));
@@ -255,7 +233,7 @@ static void Stylesheet_Tokenise(String src, TokenArray* tokens, Array* textRefs)
                     ctx = CSS_TOKENISE_CTX_PROPERTY_VALUE;
                 }
                 // Pseudo class assignment token
-                else if (ctx == CSS_TOKENISE_CTX_GLOBAL || ctx == CSS_TOKENISE_CTX_CLASS_SELECTOR_NAME || ctx == CSS_TOKENISE_CTX_ID_SELECTOR_NAME ) {
+                else if (ctx == CSS_TOKENISE_CTX_GLOBAL || ctx == CSS_TOKENISE_CTX_CLASS_SELECTOR_NAME ) {
                     TokenArray_Add(tokens, STYLE_PSEUDO_COLON);
                     ctx = CSS_TOKENISE_CTX_PSEUDO_NAME;
                 }

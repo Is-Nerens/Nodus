@@ -899,6 +899,10 @@ void NU_DissociateNode(Node* node)
         default: break;
     }
     if (node->idStyleIndex != -1) Hashmap_Delete(&GUI.idStyleIndexToNodeMap, &node->idStyleIndex);
+    if (node->classStyleIndex != -1) {
+        StyleItem* item = Array_Get(&GUI.stylesheet.items, node->classStyleIndex);
+        item->referenceCount--;
+    }
     if (node == GUI.hovered_node) GUI.hovered_node = NULL;
     if (node == GUI.mouse_down_node)  GUI.mouse_down_node = NULL;
     if (node == GUI.scroll_hovered_node) GUI.scroll_hovered_node = NULL;

@@ -149,8 +149,6 @@ static void Stylesheet_ApplyStyleItemToNode(StyleItem* item, Node* node)
 
 void Stylesheet_ApplyStyleToNode(Stylesheet* ss, Node* node, StylePseudoClass pseudo)
 {
-    if (node == NULL) return;
-
     // Get containing screen width
     Window* win = DisplayManager_GetNodeWindow(&GUI.displayManager, node);
     int displayWidthPx = win->displayWidthPx;
@@ -162,10 +160,8 @@ void Stylesheet_ApplyStyleToNode(Stylesheet* ss, Node* node, StylePseudoClass ps
     StyleItem* defaultItem = Array_Get(&ss->items, 0);
     StyleItem* tagItem = NULL;
     StyleItem* classItem = NULL;
-    StyleItem* idItem = NULL;
     StyleItem* tagPseudoItem = NULL;
     StyleItem* classPseudoItem = NULL;
-    StyleItem* idPseudoItem = NULL;
 
     // Get tag style items
     int tagItemIndex = Stylesheet_TagStyleItemIndex(node->type, PSEUDO_NONE);
@@ -188,61 +184,12 @@ void Stylesheet_ApplyStyleToNode(Stylesheet* ss, Node* node, StylePseudoClass ps
         if (classPseudoIndex != -1) classPseudoItem = Array_Get(&ss->items, classPseudoIndex);
     }
 
-    // Get id style items
-    if (node->idStyleIndex != -1) {
-        idItem = Array_Get(&ss->items, node->idStyleIndex);
-        int idPseudoIndex = -1;
-        switch (pseudo) {
-            case PSEUDO_HOVER: idPseudoIndex = idItem->hoverPseudoItemIndex; break;
-            case PSEUDO_PRESS: idPseudoIndex = idItem->pressPseudoItemIndex; break;
-            case PSEUDO_FOCUS: idPseudoIndex = idItem->focusPseudoItemIndex; break;
-            default: break;
-        }
-        if (idPseudoIndex != -1) idPseudoItem = Array_Get(&ss->items, idPseudoIndex);
-    }
-
     // Apply style items in order
     Stylesheet_ApplyStyleItemToNode(defaultItem, node);
-    //Stylesheet_ApplyVariations(ss, defaultItem, node, displayWidthPx);
-
-    if (tagItem)
-    {
-        // Base tag item
-        Stylesheet_ApplyStyleItemToNode(tagItem, node);
-        //Stylesheet_ApplyVariations(ss, tagItem, node, displayWidthPx);
-    }
-
-    if (classItem)
-    {
-        // Base class item
-        Stylesheet_ApplyStyleItemToNode(classItem, node);
-        //Stylesheet_ApplyVariations(ss, classItem, node, displayWidthPx);
-    }
-
-    if (idItem)
-    {
-        // Base id item
-        Stylesheet_ApplyStyleItemToNode(idItem, node);
-        //Stylesheet_ApplyVariations(ss, idItem, node, displayWidthPx);
-    }
-
-    // Pseudo tag item
-    if (tagPseudoItem) {
-        Stylesheet_ApplyStyleItemToNode(tagPseudoItem, node);
-        //Stylesheet_ApplyVariations(ss, tagPseudoItem, node, displayWidthPx);
-    }
-
-    // Pseudo class item
-    if (classPseudoItem) {
-        Stylesheet_ApplyStyleItemToNode(classPseudoItem, node);
-        //Stylesheet_ApplyVariations(ss, classPseudoItem, node, displayWidthPx);
-    }
-
-    // Pseudo id item
-    if (idPseudoItem) {
-        Stylesheet_ApplyStyleItemToNode(idPseudoItem, node);
-        //Stylesheet_ApplyVariations(ss, idPseudoItem, node, displayWidthPx);
-    }
+    if (tagItem) Stylesheet_ApplyStyleItemToNode(tagItem, node);
+    if (classItem) Stylesheet_ApplyStyleItemToNode(classItem, node);
+    if (tagPseudoItem) Stylesheet_ApplyStyleItemToNode(tagPseudoItem, node);
+    if (classPseudoItem) Stylesheet_ApplyStyleItemToNode(classPseudoItem, node);
 
     // Ensure node font exists and is created
     if (NODE_CAN_HAVE_TEXT_CONTENT(node))
@@ -307,6 +254,54 @@ void Stylesheet_ApplyStyleToNode(Stylesheet* ss, Node* node, StylePseudoClass ps
     }
 }
 
+void Stylesheet_ApplyUpdatedStylesToNode(Stylesheet* ss, Node* node, StylePseudoClass pseudo)
+{
+    // Get the style items
+    StyleItem* defaultItem = Array_Get(&ss->items, 0);
+    StyleItem* tagItem = NULL;
+    StyleItem* classItem = NULL;
+    StyleItem* tagPseudoItem = NULL;
+    StyleItem* classPseudoItem = NULL;
+
+    // Get tag style items
+    int tagItemIndex = Stylesheet_TagStyleItemIndex(node->type, PSEUDO_NONE);
+    tagItem = Array_Get(&ss->items, tagItemIndex);
+    if (pseudo != PSEUDO_NONE) {
+        int itemIndex = Stylesheet_TagStyleItemIndex(node->type, pseudo);
+        tagPseudoItem = Array_Get(&ss->items, itemIndex);
+    }
+
+    // Get class style items
+    if (node->classStyleIndex != -1) {
+        classItem = Array_Get(&ss->items, node->classStyleIndex);
+        int classPseudoIndex = -1;
+        switch (pseudo) {
+            case PSEUDO_HOVER: classPseudoIndex = classItem->hoverPseudoItemIndex; break;
+            case PSEUDO_PRESS: classPseudoIndex = classItem->pressPseudoItemIndex; break;
+            case PSEUDO_FOCUS: classPseudoIndex = classItem->focusPseudoItemIndex; break;
+            default: break;
+        }
+        if (classPseudoIndex != -1) classPseudoItem = Array_Get(&ss->items, classPseudoIndex);
+    }
+
+    // This can only be used if i find a way to reset the value post
+    // reapply
+    // bool anyUpdated = false;
+    // anyUpdated |= (defaultItem && defaultItem->updated);
+    // anyUpdated |= (tagItem && tagItem->updated);
+    // anyUpdated |= (tagPseudoItem && tagPseudoItem->updated);
+    // anyUpdated |= (classItem && classItem->updated);
+    // anyUpdated |= (classPseudoItem && classPseudoItem->updated);
+
+    // if (anyUpdated == false) return;
+
+    // Apply style items in order
+    Stylesheet_ApplyStyleItemToNode(defaultItem, node);
+    if (tagItem) Stylesheet_ApplyStyleItemToNode(tagItem, node);
+    if (classItem) Stylesheet_ApplyStyleItemToNode(classItem, node);
+    if (tagPseudoItem) Stylesheet_ApplyStyleItemToNode(tagPseudoItem, node);
+    if (classPseudoItem) Stylesheet_ApplyStyleItemToNode(classPseudoItem, node);
+}
 
 int Stylesheet_FontLoaderThread(void* data)
 {
@@ -339,7 +334,6 @@ int Stylesheet_CreateUncreatedFonts(Stylesheet* ss)
     // Success
     return 1;
 }
-
 
 int NU_Internal_Apply_Stylesheet(Stylesheet* stylesheet, Node* root)
 {

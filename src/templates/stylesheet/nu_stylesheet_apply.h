@@ -123,6 +123,20 @@ static void Stylesheet_ApplyStyleItemToNode(StyleItem* item, Node* node)
         if (STYLE_SHOULD_APPLY_TO_NODE(PROPERTY_FLAG_PAD_RIGHT)) node->base.padRight = item->padRight;
     }
 
+    if (STYLE_SHOULD_APPLY_TO_NODE(PROPERTY_FLAG_BOX_SHADOW)) {
+        if ((item->layoutFlags & BOX_SHADOW)) {
+            node->base.boxShadowOffsetX = item->boxShadowOffsetX;
+            node->base.boxShadowOffsetY = item->boxShadowOffsetY;
+            node->base.boxShadowBlur = item->boxShadowBlur;
+            node->base.boxShadowSpread = item->boxShadowSpread;
+            node->base.boxShadowR = item->boxShadowR;
+            node->base.boxShadowG = item->boxShadowG;
+            node->base.boxShadowB = item->boxShadowB;
+            node->base.boxShadowA = item->boxShadowA;
+        }
+        node->layoutFlags = (node->layoutFlags & ~BOX_SHADOW) | (item->layoutFlags & BOX_SHADOW);
+    }
+
     if (STYLE_SHOULD_APPLY_TO_NODE(PROPERTY_FLAG_IMAGE) && node->type == NU_TYPE_IMAGE) {
         node->special.image.imageHandle = item->imageHandle;
     }

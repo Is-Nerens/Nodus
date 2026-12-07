@@ -107,7 +107,7 @@ void AddTextInputRenderData(Node* node, ClipBounds* clip, float dpiScale, Array*
         textInput->buffer,
         textPosX,
         textPosY,
-        ComputeZ(node->layer + ABSOLUTE_Z_LAYER * NodeStatePosAbsolute(node), 2),
+        ComputeZ(node->layer + ABSOLUTE_Z_LAYER * NodeStatePosAbsolute(node), 3),
         textColor,
         -1.0f
     );
@@ -129,7 +129,7 @@ void AddTextInputRenderData(Node* node, ClipBounds* clip, float dpiScale, Array*
         BorderRectRenderData* renderData = Array_PushEmpty(borderRectRenderData);
         renderData->x = x;
         renderData->y = y;
-        renderData->z = ComputeZ(node->layer + ABSOLUTE_Z_LAYER * NodeStatePosAbsolute(node), 1);
+        renderData->z = ComputeZ(node->layer + ABSOLUTE_Z_LAYER * NodeStatePosAbsolute(node), 2);
         renderData->w = width;
         renderData->h = height;
         renderData->backgroundRGBA = packedColor;
@@ -162,7 +162,7 @@ void AddTextInputRenderData(Node* node, ClipBounds* clip, float dpiScale, Array*
         BorderRectRenderData* renderData = Array_PushEmpty(borderRectRenderData);
         renderData->x = x;
         renderData->y = y;
-        renderData->z = ComputeZ(node->layer + ABSOLUTE_Z_LAYER * NodeStatePosAbsolute(node), 3);
+        renderData->z = ComputeZ(node->layer + ABSOLUTE_Z_LAYER * NodeStatePosAbsolute(node), 4);
         renderData->w = 2;
         renderData->h = innerHeight;
         renderData->backgroundRGBA = packedColor;
@@ -182,10 +182,11 @@ void AddTextInputRenderData(Node* node, ClipBounds* clip, float dpiScale, Array*
     }
 }
 
-void Add_NodeRectRenderData(
-    Node* node, float z, float dpiScale,
+void Add_NodeRectAndShadowRenderData(
+    Node* node, float dpiScale,
     ClipBounds* clip,
-    Array* borderRects
+    Array* borderRects,
+    Array* boxShadows
 )
 {
     NodePublicBase* n = &node->base;
@@ -193,10 +194,11 @@ void Add_NodeRectRenderData(
     uint8 alpha = 255;
     if (node->layoutFlags & HIDE_BACKGROUND) alpha = 0;
 
+    // Border rect
     BorderRectRenderData* renderData = Array_PushEmpty(borderRects);
     renderData->x = n->x;
     renderData->y = n->y;
-    renderData->z = z;
+    renderData->z = ComputeZ(node->layer + ABSOLUTE_Z_LAYER * NodeStatePosAbsolute(node), 1);
     renderData->w = n->width;
     renderData->h = n->height;
 
@@ -248,6 +250,43 @@ void Add_NodeRectRenderData(
         renderData->clipBottom = 16000;
         renderData->clipLeft = 0;
         renderData->clipRight = 16000;
+    }
+
+    // Box shadow
+    if (node->layoutFlags & BOX_SHADOW) {
+        BoxShadowRenderData* boxShadowRData = Array_PushEmpty(boxShadows);
+        boxShadowRData->x = n->x;
+        boxShadowRData->y = n->y;
+        boxShadowRData->z = ComputeZ(node->layer + ABSOLUTE_Z_LAYER * NodeStatePosAbsolute(node), 0);
+        boxShadowRData->w = n->width;
+        boxShadowRData->h = n->height;
+        boxShadowRData->radiusTl = borderRadiusTl;
+        boxShadowRData->radiusTr = borderRadiusTr;
+        boxShadowRData->radiusBl = borderRadiusBl;
+        boxShadowRData->radiusBr = borderRadiusBr;
+        boxShadowRData->offsetX = n->boxShadowOffsetX;
+        boxShadowRData->offsetY = n->boxShadowOffsetY;
+        boxShadowRData->blur = n->boxShadowBlur;
+        boxShadowRData->spread = n->boxShadowSpread;
+        NuColor boxShadowColor = {
+            n->boxShadowR,
+            n->boxShadowG,
+            n->boxShadowB,
+            n->boxShadowA
+        };
+        boxShadowRData->colorRGBA = PackColorIntoUint32(boxShadowColor);
+        if (clip) {
+            boxShadowRData->clipTop = clip->top;
+            boxShadowRData->clipBottom = clip->bottom;
+            boxShadowRData->clipLeft = clip->left;
+            boxShadowRData->clipRight = clip->right;
+        }
+        else {
+            boxShadowRData->clipTop = 0;
+            boxShadowRData->clipBottom = 16000;
+            boxShadowRData->clipLeft = 0;
+            boxShadowRData->clipRight = 16000;
+        }
     }
 }
 
@@ -726,6 +765,9 @@ void NU_Draw()
         // Clear border rect renderdata array
         Array_Clear(&GUI.borderRectsRenderData);
 
+        // Clear box shadow renderdata array
+        Array_Clear(&GUI.boxShadowRenderData);
+
         // Clear per-font text renderdata arrays
         for (int j=0; j<Array_Length(&GUI.perFontTextRenderData); j++) {
             Array* textRenderData = Array_Get(&GUI.perFontTextRenderData, j);
@@ -743,11 +785,11 @@ void NU_Draw()
             Node* node = *(Node**)Array_Get(&drawList->drawNodes, n);
 
             // Border rect render data
-            Add_NodeRectRenderData(node, ComputeZ(node->layer + ABSOLUTE_Z_LAYER * NodeStatePosAbsolute(node), 0), dpiScale, NULL, &GUI.borderRectsRenderData);
+            Add_NodeRectAndShadowRenderData(node, dpiScale, NULL, &GUI.borderRectsRenderData, &GUI.boxShadowRenderData);
             if (NODE_CONTENTS_OVERFLOW_V(node) && (node->layoutFlags & (OVERFLOW_VERTICAL_SCROLL | OVERFLOW_VERTICAL_SCROLL_OVERLAY))) {
                 Add_VScrollbarRenderData(
                     node,
-                    ComputeZ(node->layer + SCROLL_OVERLAY_Z_LAYER + ABSOLUTE_Z_LAYER * NodeStatePosAbsolute(node), 1),
+                    ComputeZ(node->layer + SCROLL_OVERLAY_Z_LAYER + ABSOLUTE_Z_LAYER * NodeStatePosAbsolute(node), 2),
                     dpiScale,
                     NULL,
                     &GUI.stylesheet.scrollbarStyle,
@@ -757,7 +799,7 @@ void NU_Draw()
             if (NODE_CONTENTS_OVERFLOW_H(node) && (node->layoutFlags & (OVERFLOW_HORIZONTAL_SCROLL | OVERFLOW_HORIZONTAL_SCROLL_OVERLAY))) {
                 Add_HScrollbarRenderData(
                     node,
-                    ComputeZ(node->layer + SCROLL_OVERLAY_Z_LAYER + ABSOLUTE_Z_LAYER * NodeStatePosAbsolute(node), 1),
+                    ComputeZ(node->layer + SCROLL_OVERLAY_Z_LAYER + ABSOLUTE_Z_LAYER * NodeStatePosAbsolute(node), 2),
                     dpiScale,
                     NULL,
                     &GUI.stylesheet.scrollbarStyle,
@@ -768,7 +810,7 @@ void NU_Draw()
             // Text content render data
             if (NODE_HAS_TEXT_CONTENT(node)) {
                 Array* textRenderData = Array_Get(&GUI.perFontTextRenderData, node->fontIdx);
-                NU_AddNodeTextToRenderDataArray(node, NULL, ComputeZ(node->layer + ABSOLUTE_Z_LAYER * NodeStatePosAbsolute(node), 1), dpiScale, textRenderData);
+                NU_AddNodeTextToRenderDataArray(node, NULL, ComputeZ(node->layer + ABSOLUTE_Z_LAYER * NodeStatePosAbsolute(node), 2), dpiScale, textRenderData);
             }
 
             // Text input render data
@@ -792,7 +834,7 @@ void NU_Draw()
                 ImageRenderData* renderData = Array_PushEmpty(&GUI.imagesRenderData);
                 renderData->x = node->base.x + NODE_BORDER_LEFT(node) + node->base.padLeft;
                 renderData->y = node->base.y + NODE_BORDER_TOP(node) + node->base.padTop;
-                renderData->z = ComputeZ(node->layer + ABSOLUTE_Z_LAYER * NodeStatePosAbsolute(node), 2);
+                renderData->z = ComputeZ(node->layer + ABSOLUTE_Z_LAYER * NodeStatePosAbsolute(node), 3);
                 renderData->w = node->base.width - NODE_BORDER_PAD_WIDTH(node);
                 renderData->h = node->base.height - NODE_BORDER_PAD_HEIGHT(node);
                 renderData->u0 = imageView->u0;
@@ -815,11 +857,11 @@ void NU_Draw()
 
             // Border rect render data
             ClipBounds* clip = Array_Get(&GUI.displayManager.clipArray, node->clipIndex);
-            Add_NodeRectRenderData(node, ComputeZ(node->layer + ABSOLUTE_Z_LAYER * NodeStatePosAbsolute(node), 0), dpiScale, clip, &GUI.borderRectsRenderData);
+            Add_NodeRectAndShadowRenderData(node, dpiScale, clip, &GUI.borderRectsRenderData, &GUI.boxShadowRenderData);
             if (NODE_CONTENTS_OVERFLOW_V(node) && (node->layoutFlags & (OVERFLOW_VERTICAL_SCROLL | OVERFLOW_VERTICAL_SCROLL_OVERLAY))) {
                 Add_VScrollbarRenderData(
                     node,
-                    ComputeZ(node->layer + SCROLL_OVERLAY_Z_LAYER + ABSOLUTE_Z_LAYER * NodeStatePosAbsolute(node), 1),
+                    ComputeZ(node->layer + SCROLL_OVERLAY_Z_LAYER + ABSOLUTE_Z_LAYER * NodeStatePosAbsolute(node), 2),
                     dpiScale,
                     clip,
                     &GUI.stylesheet.scrollbarStyle,
@@ -829,7 +871,7 @@ void NU_Draw()
             if (NODE_CONTENTS_OVERFLOW_H(node) && (node->layoutFlags & (OVERFLOW_HORIZONTAL_SCROLL | OVERFLOW_HORIZONTAL_SCROLL_OVERLAY))) {
                 Add_HScrollbarRenderData(
                     node,
-                    ComputeZ(node->layer + SCROLL_OVERLAY_Z_LAYER + ABSOLUTE_Z_LAYER * NodeStatePosAbsolute(node), 1),
+                    ComputeZ(node->layer + SCROLL_OVERLAY_Z_LAYER + ABSOLUTE_Z_LAYER * NodeStatePosAbsolute(node), 2),
                     dpiScale,
                     clip,
                     &GUI.stylesheet.scrollbarStyle,
@@ -841,7 +883,7 @@ void NU_Draw()
             if (NODE_HAS_TEXT_CONTENT(node)) {
                 Font* font = Stylesheet_Get_Font(&GUI.stylesheet, node->fontIdx);
                 Array* textRenderData = Array_Get(&GUI.perFontClippedTextRenderData, node->fontIdx);
-                NU_AddNodeTextToRenderDataArray(node, clip, ComputeZ(node->layer + ABSOLUTE_Z_LAYER * NodeStatePosAbsolute(node), 1), dpiScale, textRenderData);
+                NU_AddNodeTextToRenderDataArray(node, clip, ComputeZ(node->layer + ABSOLUTE_Z_LAYER * NodeStatePosAbsolute(node), 2), dpiScale, textRenderData);
             }
 
             // Text input render data
@@ -914,6 +956,9 @@ void NU_Draw()
 
         // Draw images (1 draw call per image render group)
         NU_DrawImages(win, &GUI.displayManager, &GUI.imageResourceManager, &GUI.imagesRenderData, false);
+
+        // Draw box shadows
+        NU_DrawBoxShadows(win, &GUI.displayManager, &GUI.boxShadowRenderData, false);
 
         // End frame -> stop recording commands for the window frame buffer
         Window_EndFrame(win, &GUI.displayManager);

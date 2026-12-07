@@ -29,6 +29,10 @@ typedef struct StyleItem
     uint8 backgroundR, backgroundG, backgroundB;
     uint8 borderR, borderG, borderB;
     uint8 textR, textG, textB;
+    int8 boxShadowOffsetX, boxShadowOffsetY;
+    uint8 boxShadowBlur;
+    int8 boxShadowSpread;
+    uint8 boxShadowR, boxShadowG, boxShadowB, boxShadowA;
     uint8 fontIdx;
     uint8 imageWidthDimType;
     uint8 imageHeightDimType;

@@ -164,6 +164,62 @@ void NU_DrawBorderRects(
     vkCmdDraw(cmd, 6, (uint32)Array_Length(borderRects), 0, 0);
 }
 
+void NU_DrawBoxShadows(
+    Window* window,
+    DisplayManager* displayManager,
+    Array* boxShadows,
+    bool MSAA_4X)
+{
+    uint32 count = (uint32)Array_Length(boxShadows);
+    if (count == 0) return;
+
+    VkCommandBuffer cmd = Window_CurrentCommandBuffer(window);
+
+    NuPipeline* pipeline = MSAA_4X ? &displayManager->pipelines.boxShadowPipelineMSAA4X : &displayManager->pipelines.boxShadowPipeline;
+
+    // Bind pipeline
+    vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, pipeline->handle);
+
+    // Dynamic viewport / scissor (full window)
+    VkViewport vp = {
+        0.0f, 0.0f,
+        Swapchain_Width(&window->swapchain),
+        Swapchain_Height(&window->swapchain),
+        0.0f, 1.0f
+    };
+    VkRect2D sc = {
+        {0, 0},
+        { Swapchain_Width(&window->swapchain), Swapchain_Height(&window->swapchain) }
+    };
+    vkCmdSetViewport(cmd, 0, 1, &vp);
+    vkCmdSetScissor(cmd, 0, 1, &sc);
+
+    // Push constants (width, height, dpiScale), same as border rects
+    float push[3] = {
+        Swapchain_Width(&window->swapchain),
+        Swapchain_Height(&window->swapchain),
+        window->renderScale
+    };
+    vkCmdPushConstants(cmd, pipeline->layout, VK_SHADER_STAGE_VERTEX_BIT, 0, sizeof(push), push);
+
+    // Allocate instance data from the arena
+    VkDeviceSize bytes = boxShadows->size * boxShadows->elementSize;
+    ArenaAllocGPU alloc = ArenaAllocatorGPU_Alloc(&displayManager->gpuArenaAlloc, bytes, 16);
+    if (alloc.buffer == VK_NULL_HANDLE) {
+        ErrorSystem_AddError(&GUI.errorSystem, "<Vulkan Error> box shadow arena alloc failed");
+        return;
+    }
+    memcpy((char*)alloc.mapped + alloc.offset, boxShadows->data, (size_t)bytes);
+
+    // Bind quad + instance buffers
+    VkBuffer bufs[2] = { quadBuffer, alloc.buffer };
+    VkDeviceSize offsets[2] = { 0, alloc.offset };
+    vkCmdBindVertexBuffers(cmd, 0, 2, bufs, offsets);
+
+    // Draw
+    vkCmdDraw(cmd, 6, count, 0, 0);
+}
+
 void NU_DrawImages(
     Window* window,
     DisplayManager* displayManager,

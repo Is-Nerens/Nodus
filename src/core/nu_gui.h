@@ -45,6 +45,7 @@ struct NU_GUI
 
     // Render data
     Array borderRectsRenderData;
+    Array boxShadowRenderData;
     Array perFontTextRenderData; // Array of <Array of <GlyphRenderData>>
     Array perFontClippedTextRenderData; // Array of <Array of <ClippedGlyphRenderData>>
     Array imagesRenderData;

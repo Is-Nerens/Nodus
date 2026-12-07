@@ -62,6 +62,18 @@ typedef struct ImageRenderData {
     uint8 textureIndex, filter, repeat;
 } ImageRenderData;
 
+typedef struct BoxShadowRenderData {
+    float32 x, y, z;
+    float32 w, h;
+    float32 radiusTl, radiusTr, radiusBl, radiusBr;
+    float32 offsetX, offsetY;
+    float32 blur;
+    float32 spread;
+    uint32  colorRGBA;
+    uint16  clipTop, clipBottom;
+    uint16  clipLeft, clipRight;
+} BoxShadowRenderData;
+
 // ----------------------
 // --- Init Functions ---
 // ----------------------

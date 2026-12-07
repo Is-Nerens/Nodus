@@ -392,6 +392,7 @@ void DisplayManager_Free(DisplayManager* displayManager)
 
     // 3. Destroy render pipelines
     NU_DestroyPipeline(displayManager, &displayManager->pipelines.borderRectPipeline);
+    NU_DestroyPipeline(displayManager, &displayManager->pipelines.boxShadowPipeline);
     NU_DestroyPipeline(displayManager, &displayManager->pipelines.imagePipeline);
     NU_DestroyPipeline(displayManager, &displayManager->pipelines.monoTextPipeline);
     NU_DestroyPipeline(displayManager, &displayManager->pipelines.clippedMonoTextPipeline);
@@ -399,6 +400,7 @@ void DisplayManager_Free(DisplayManager* displayManager)
     NU_DestroyPipeline(displayManager, &displayManager->pipelines.clippedSubpixelTextPipeline);
     NU_DestroyPipeline(displayManager, &displayManager->pipelines.vertexRGBPipeline);
     NU_DestroyPipeline(displayManager, &displayManager->pipelines.borderRectPipelineMSAA4X);
+    NU_DestroyPipeline(displayManager, &displayManager->pipelines.boxShadowPipelineMSAA4X);
     NU_DestroyPipeline(displayManager, &displayManager->pipelines.imagePipelineMSAA4X);
     NU_DestroyPipeline(displayManager, &displayManager->pipelines.monoTextPipelineMSAA4X);
     NU_DestroyPipeline(displayManager, &displayManager->pipelines.clippedMonoTextPipelineMSAA4X);
@@ -467,6 +469,7 @@ int DisplayManager_CreateWindow(DisplayManager* displayManager, Node* node, cons
 
         // Non-MSAA
         NU_CreateBorderRectPipeline(displayManager, &displayManager->pipelines.borderRectPipeline, false);
+        NU_CreateBoxShadowPipeline(displayManager, &displayManager->pipelines.boxShadowPipeline, false);
         NU_CreateVertexRGBPipeline(displayManager, &displayManager->pipelines.vertexRGBPipeline, false);
         NU_CreateImagePipeline(displayManager, &displayManager->pipelines.imagePipeline, false);
         NU_CreateMonoTextPipeline(displayManager, &displayManager->pipelines.monoTextPipeline, false);
@@ -476,6 +479,7 @@ int DisplayManager_CreateWindow(DisplayManager* displayManager, Node* node, cons
 
         // MSAA4X
         NU_CreateBorderRectPipeline(displayManager, &displayManager->pipelines.borderRectPipelineMSAA4X, true);
+        NU_CreateBoxShadowPipeline(displayManager, &displayManager->pipelines.boxShadowPipelineMSAA4X, true);
         NU_CreateVertexRGBPipeline(displayManager, &displayManager->pipelines.vertexRGBPipelineMSAA4X, true);
         NU_CreateImagePipeline(displayManager, &displayManager->pipelines.imagePipelineMSAA4X, true);
         NU_CreateMonoTextPipeline(displayManager, &displayManager->pipelines.monoTextPipelineMSAA4X, true);

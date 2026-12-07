@@ -280,6 +280,214 @@ int NU_CreateBorderRectPipeline(DisplayManager* dm, NuPipeline* pipeline, bool M
     return 1;
 }
 
+extern const unsigned char src_shaders_build_box_shadow_vert_spv[];
+extern const unsigned int  src_shaders_build_box_shadow_vert_spv_len;
+extern const unsigned char src_shaders_build_box_shadow_frag_spv[];
+extern const unsigned int  src_shaders_build_box_shadow_frag_spv_len;
+
+int NU_CreateBoxShadowPipeline(DisplayManager* dm, NuPipeline* pipeline, bool MSAA_4X)
+{
+    // Shader module create info
+    VkShaderModuleCreateInfo smci = {0};
+    smci.sType = VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO;
+
+    // Create vertex shader module
+    VkShaderModule vertModule;
+    smci.codeSize = src_shaders_build_box_shadow_vert_spv_len;
+    smci.pCode = (const uint32*)(src_shaders_build_box_shadow_vert_spv);
+    if (vkCreateShaderModule(dm->device, &smci, NULL, &vertModule) != VK_SUCCESS) {
+        ErrorSystem_AddError(&GUI.errorSystem, "<Vulkan Error> box shadow vertex shader module failed");
+        return 0;
+    }
+
+    // Create fragment shader module
+    VkShaderModule fragModule;
+    smci.codeSize = src_shaders_build_box_shadow_frag_spv_len;
+    smci.pCode = (const uint32*)(src_shaders_build_box_shadow_frag_spv);
+    if (vkCreateShaderModule(dm->device, &smci, NULL, &fragModule) != VK_SUCCESS) {
+        vkDestroyShaderModule(dm->device, vertModule, NULL);
+        ErrorSystem_AddError(&GUI.errorSystem, "<Vulkan Error> box shadow fragment shader module failed");
+        return 0;
+    }
+
+    // Create shader stages
+    VkPipelineShaderStageCreateInfo stages[2] = {0};
+    stages[0].sType  = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
+    stages[0].stage  = VK_SHADER_STAGE_VERTEX_BIT;
+    stages[0].module = vertModule;
+    stages[0].pName  = "main";
+    stages[1].sType  = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
+    stages[1].stage  = VK_SHADER_STAGE_FRAGMENT_BIT;
+    stages[1].module = fragModule;
+    stages[1].pName  = "main";
+
+    // Vertex attribute layout
+    VkVertexInputBindingDescription bindings[2] = {0};
+    bindings[0].binding   = 0;
+    bindings[0].stride    = sizeof(float) * 2;
+    bindings[0].inputRate = VK_VERTEX_INPUT_RATE_VERTEX;
+    bindings[1].binding   = 1;
+    bindings[1].stride    = sizeof(BoxShadowRenderData);
+    bindings[1].inputRate = VK_VERTEX_INPUT_RATE_INSTANCE;
+
+    VkVertexInputAttributeDescription attrs[8] = {0};
+
+    attrs[0].location = 0;   // aQuad
+    attrs[0].binding  = 0;
+    attrs[0].format   = VK_FORMAT_R32G32_SFLOAT;
+    attrs[0].offset   = 0;
+
+    attrs[1].location = 1;   // iPos (x, y, z)
+    attrs[1].binding  = 1;
+    attrs[1].format   = VK_FORMAT_R32G32B32_SFLOAT;
+    attrs[1].offset   = offsetof(BoxShadowRenderData, x);
+
+    attrs[2].location = 2;   // iSize (w, h)
+    attrs[2].binding  = 1;
+    attrs[2].format   = VK_FORMAT_R32G32_SFLOAT;
+    attrs[2].offset   = offsetof(BoxShadowRenderData, w);
+
+    attrs[3].location = 3;   // iRadius (Tl, Tr, Bl, Br)
+    attrs[3].binding  = 1;
+    attrs[3].format   = VK_FORMAT_R32G32B32A32_SFLOAT;
+    attrs[3].offset   = offsetof(BoxShadowRenderData, radiusTl);
+
+    attrs[4].location = 4;   // iShadow (offsetX, offsetY, blur, spread)
+    attrs[4].binding  = 1;
+    attrs[4].format   = VK_FORMAT_R32G32B32A32_SFLOAT;
+    attrs[4].offset   = offsetof(BoxShadowRenderData, offsetX);
+
+    attrs[5].location = 5;   // iColor
+    attrs[5].binding  = 1;
+    attrs[5].format   = VK_FORMAT_R32_UINT;
+    attrs[5].offset   = offsetof(BoxShadowRenderData, colorRGBA);
+
+    attrs[6].location = 6;   // clipTop | clipBottom
+    attrs[6].binding  = 1;
+    attrs[6].format   = VK_FORMAT_R32_UINT;
+    attrs[6].offset   = offsetof(BoxShadowRenderData, clipTop);
+
+    attrs[7].location = 7;   // clipLeft | clipRight
+    attrs[7].binding  = 1;
+    attrs[7].format   = VK_FORMAT_R32_UINT;
+    attrs[7].offset   = offsetof(BoxShadowRenderData, clipLeft);
+
+    VkPipelineVertexInputStateCreateInfo vis = {0};
+    vis.sType                           = VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO;
+    vis.vertexBindingDescriptionCount   = 2;
+    vis.pVertexBindingDescriptions      = bindings;
+    vis.vertexAttributeDescriptionCount = 8;
+    vis.pVertexAttributeDescriptions    = attrs;
+
+    // Input assembly
+    VkPipelineInputAssemblyStateCreateInfo ia = {0};
+    ia.sType = VK_STRUCTURE_TYPE_PIPELINE_INPUT_ASSEMBLY_STATE_CREATE_INFO;
+    ia.topology = VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST;
+
+    // Viewport and scissor
+    VkPipelineViewportStateCreateInfo vp = {0};
+    vp.sType = VK_STRUCTURE_TYPE_PIPELINE_VIEWPORT_STATE_CREATE_INFO;
+    vp.viewportCount = 1;
+    vp.scissorCount  = 1;
+    VkDynamicState dynStates[] = {
+        VK_DYNAMIC_STATE_VIEWPORT,
+        VK_DYNAMIC_STATE_SCISSOR,
+    };
+    VkPipelineDynamicStateCreateInfo dyn = {0};
+    dyn.sType             = VK_STRUCTURE_TYPE_PIPELINE_DYNAMIC_STATE_CREATE_INFO;
+    dyn.dynamicStateCount = 2;
+    dyn.pDynamicStates    = dynStates;
+
+    // Rasteriser settings
+    VkPipelineRasterizationStateCreateInfo rast = {0};
+    rast.sType                   = VK_STRUCTURE_TYPE_PIPELINE_RASTERIZATION_STATE_CREATE_INFO;
+    rast.depthClampEnable        = VK_FALSE;
+    rast.rasterizerDiscardEnable = VK_FALSE;
+    rast.polygonMode             = VK_POLYGON_MODE_FILL;
+    rast.cullMode                = VK_CULL_MODE_NONE;
+    rast.frontFace               = VK_FRONT_FACE_COUNTER_CLOCKWISE;
+    rast.depthBiasEnable         = VK_FALSE;
+    rast.lineWidth               = 1.0f;
+
+    // Multisample
+    VkPipelineMultisampleStateCreateInfo ms = {0};
+    ms.sType = VK_STRUCTURE_TYPE_PIPELINE_MULTISAMPLE_STATE_CREATE_INFO;
+    ms.rasterizationSamples = MSAA_4X ? VK_SAMPLE_COUNT_4_BIT : VK_SAMPLE_COUNT_1_BIT;
+    ms.sampleShadingEnable  = VK_FALSE;
+
+    // Depth: test against the opaque nodes already drawn, but never write
+    VkPipelineDepthStencilStateCreateInfo ds = {0};
+    ds.sType                 = VK_STRUCTURE_TYPE_PIPELINE_DEPTH_STENCIL_STATE_CREATE_INFO;
+    ds.depthTestEnable       = VK_TRUE;
+    ds.depthWriteEnable      = VK_FALSE;
+    ds.depthCompareOp        = VK_COMPARE_OP_GREATER_OR_EQUAL;
+    ds.depthBoundsTestEnable = VK_FALSE;
+    ds.stencilTestEnable     = VK_FALSE;
+
+    // Colour blend
+    VkPipelineColorBlendAttachmentState cba = {0};
+    cba.blendEnable         = VK_TRUE;
+    cba.srcColorBlendFactor = VK_BLEND_FACTOR_SRC_ALPHA;
+    cba.dstColorBlendFactor = VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA;
+    cba.colorBlendOp        = VK_BLEND_OP_ADD;
+    cba.srcAlphaBlendFactor = VK_BLEND_FACTOR_ONE;
+    cba.dstAlphaBlendFactor = VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA;
+    cba.alphaBlendOp        = VK_BLEND_OP_ADD;
+    cba.colorWriteMask      = VK_COLOR_COMPONENT_R_BIT | VK_COLOR_COMPONENT_G_BIT |
+                              VK_COLOR_COMPONENT_B_BIT | VK_COLOR_COMPONENT_A_BIT;
+    VkPipelineColorBlendStateCreateInfo cb = {0};
+    cb.sType           = VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO;
+    cb.logicOpEnable   = VK_FALSE;
+    cb.attachmentCount = 1;
+    cb.pAttachments    = &cba;
+
+    // Pipeline layout (no descriptor sets, push constants: width, height, dpiScale)
+    VkPushConstantRange pcr = {0};
+    pcr.stageFlags = VK_SHADER_STAGE_VERTEX_BIT;
+    pcr.offset     = 0;
+    pcr.size       = sizeof(float) * 3;
+    VkPipelineLayoutCreateInfo plci = {0};
+    plci.sType                  = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO;
+    plci.setLayoutCount         = 0;
+    plci.pSetLayouts            = NULL;
+    plci.pushConstantRangeCount = 1;
+    plci.pPushConstantRanges    = &pcr;
+    if (vkCreatePipelineLayout(dm->device, &plci, NULL, &pipeline->layout) != VK_SUCCESS) {
+        vkDestroyShaderModule(dm->device, vertModule, NULL);
+        vkDestroyShaderModule(dm->device, fragModule, NULL);
+        ErrorSystem_AddError(&GUI.errorSystem, "<Vulkan Error> box shadow pipeline layout failed");
+        return 0;
+    }
+
+    // Create pipeline
+    VkGraphicsPipelineCreateInfo gp = {0};
+    gp.sType               = VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO;
+    gp.stageCount          = 2;
+    gp.pStages             = stages;
+    gp.pVertexInputState   = &vis;
+    gp.pInputAssemblyState = &ia;
+    gp.pViewportState      = &vp;
+    gp.pRasterizationState = &rast;
+    gp.pMultisampleState   = &ms;
+    gp.pDepthStencilState  = &ds;
+    gp.pColorBlendState    = &cb;
+    gp.pDynamicState       = &dyn;
+    gp.layout              = pipeline->layout;
+    gp.renderPass          = MSAA_4X ? dm->sharedRenderPassMSAA4X : dm->sharedRenderPass;
+    gp.subpass             = 0;
+    if (vkCreateGraphicsPipelines(dm->device, VK_NULL_HANDLE, 1, &gp, NULL, &pipeline->handle) != VK_SUCCESS) {
+        vkDestroyPipelineLayout(dm->device, pipeline->layout, NULL);
+        pipeline->layout = VK_NULL_HANDLE;
+        vkDestroyShaderModule(dm->device, vertModule, NULL);
+        vkDestroyShaderModule(dm->device, fragModule, NULL);
+        ErrorSystem_AddError(&GUI.errorSystem, "<Vulkan Error> box shadow graphics pipeline failed");
+        return 0;
+    }
+    vkDestroyShaderModule(dm->device, vertModule, NULL);
+    vkDestroyShaderModule(dm->device, fragModule, NULL);
+    return 1;
+}
+
 extern const unsigned char src_shaders_build_image_vert_spv[];
 extern const unsigned int  src_shaders_build_image_vert_spv_len;
 extern const unsigned char src_shaders_build_image_frag_spv[];

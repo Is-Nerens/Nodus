@@ -43,6 +43,7 @@ typedef struct {
 struct DisplayManagerPipelines
 {
     NuPipeline borderRectPipeline;
+    NuPipeline boxShadowPipeline;
     NuPipeline imagePipeline;
     NuPipeline monoTextPipeline;
     NuPipeline clippedMonoTextPipeline;
@@ -50,6 +51,7 @@ struct DisplayManagerPipelines
     NuPipeline clippedSubpixelTextPipeline;
     NuPipeline vertexRGBPipeline;
     NuPipeline borderRectPipelineMSAA4X;
+    NuPipeline boxShadowPipelineMSAA4X;
     NuPipeline imagePipelineMSAA4X;
     NuPipeline monoTextPipelineMSAA4X;
     NuPipeline clippedMonoTextPipelineMSAA4X;

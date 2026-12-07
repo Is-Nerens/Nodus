@@ -552,7 +552,13 @@ _IMPORT void NU_STYLE_PADDING_BOTTOM(int styleID, uint8_t value);
 _IMPORT void NU_STYLE_PADDING_LEFT(int styleID, uint8_t value);
 _IMPORT void NU_STYLE_PADDING_RIGHT(int styleID, uint8_t value);
 _IMPORT void NU_STYLE_FONT(int styleID, const char* name);
+_IMPORT void NU_STYLE_BOX_SHADOW(int styleID, int8_t offsetX, int8_t offsetY, uint8_t blur, int8_t spread, NuColor color);
+_IMPORT void NU_STYLE_BOX_SHADOW_NONE(int styleID);
 _IMPORT void NU_STYLE_IMAGE_SOURCE(int styleID, const char* filepath);
+_IMPORT void NU_STYLE_WIDTH_IMAGE(int styleID);
+_IMPORT void NU_STYLE_HEIGHT_IMAGE(int styleID);
+_IMPORT void NU_STYLE_WIDTH_ASPECT(int styleID);
+_IMPORT void NU_STYLE_HEIGHT_ASPECT(int styleID);
 _IMPORT void NU_STYLE_IMAGE_REPEAT(int styleID, enum NuStyleImageRepeatValue value);
 _IMPORT void NU_STYLE_IMAGE_FILTER(int styleID, enum NuStyleImageFilterValue value);
 // Stable base node member variable read access

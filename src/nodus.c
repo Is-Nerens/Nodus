@@ -1,4 +1,5 @@
 #include <core/nu_includes.h>
+#include <stdint.h>
 
 // Export macro
 #if defined(IPC_STATIC)
@@ -37,6 +38,7 @@ void NU_FREE()
     Container_Free(&GUI.widgets);
     Array_Free(&GUI.layoutScrollAutoNodes);
     Array_Free(&GUI.borderRectsRenderData);
+    Array_Free(&GUI.boxShadowRenderData);
     for (int i=0; i<GUI.perFontTextRenderData.size; i++) {
         Array* renderData = Array_Get(&GUI.perFontTextRenderData, i);
         Array_Free(renderData);
@@ -152,6 +154,7 @@ static SDL_AppResult SDLCALL NU_Internal_Init(void **appstate, int argc, char *a
 
     // Init render data arrays
     Array_Init(&GUI.borderRectsRenderData, sizeof(BorderRectRenderData), 2000);
+    Array_Init(&GUI.boxShadowRenderData, sizeof(BoxShadowRenderData), 64);
     Array_Init(&GUI.imagesRenderData, sizeof(ImageRenderData), 1024);
     Array_Init(&GUI.perFontTextRenderData, sizeof(Array), 8);
     Array_Init(&GUI.perFontClippedTextRenderData, sizeof(Array), 8);
@@ -1689,7 +1692,7 @@ _EXPORT void NU_STYLE_BACKGROUND_NONE(int styleID)
 {
     StyleItem* item = Array_Get(&GUI.stylesheet.items, styleID);
     item->propertyFlags |= PROPERTY_FLAG_HIDE_BACKGROUND;
-    item->propertyFlags |= HIDE_BACKGROUND;
+    item->layoutFlags |= HIDE_BACKGROUND;
     GUI.reapplyStylesheet |= (Stylesheet_IsNotClassStyle(styleID) || item->referenceCount > 0);
 }
 
@@ -1929,6 +1932,30 @@ _EXPORT void NU_STYLE_FONT(int styleID, const char* name)
     GUI.reapplyStylesheet |= (Stylesheet_IsNotClassStyle(styleID) || item->referenceCount > 0);
 }
 
+_EXPORT void NU_STYLE_BOX_SHADOW(int styleID, int8 offsetX, int8 offsetY, uint8 blur, int8 spread, NuColor color)
+{
+    StyleItem* item = Array_Get(&GUI.stylesheet.items, styleID);
+    item->layoutFlags |= BOX_SHADOW;
+    item->boxShadowOffsetX = offsetX;
+    item->boxShadowOffsetY = offsetY;
+    item->boxShadowBlur = blur;
+    item->boxShadowSpread = spread;
+    item->boxShadowR = color.r;
+    item->boxShadowG = color.g;
+    item->boxShadowB = color.b;
+    item->boxShadowA = color.a;
+    item->propertyFlags |= PROPERTY_FLAG_BOX_SHADOW;
+    GUI.reapplyStylesheet |= (Stylesheet_IsNotClassStyle(styleID) || item->referenceCount > 0);
+}
+
+_EXPORT void NU_STYLE_BOX_SHADOW_NODE(int styleID)
+{
+    StyleItem* item = Array_Get(&GUI.stylesheet.items, styleID);
+    item->layoutFlags &= ~(BOX_SHADOW);
+    item->propertyFlags |= PROPERTY_FLAG_BOX_SHADOW;
+    GUI.reapplyStylesheet |= (Stylesheet_IsNotClassStyle(styleID) || item->referenceCount > 0);
+}
+
 _EXPORT void NU_STYLE_IMAGE_SOURCE(int styleID, const char* filepath)
 {
     StyleItem* item = Array_Get(&GUI.stylesheet.items, styleID);
@@ -1949,22 +1976,34 @@ _EXPORT void NU_STYLE_IMAGE_SOURCE(int styleID, const char* filepath)
 
 _EXPORT void NU_STYLE_WIDTH_IMAGE(int styleID)
 {
-
+    StyleItem* item = Array_Get(&GUI.stylesheet.items, styleID);
+    item->imageWidthDimType = IMAGE_DIM_INTRINSIC;
+    item->propertyFlags |= PROPERTY_FLAG_IMAGE_WIDTH_DIM;
+    GUI.reapplyStylesheet |= (Stylesheet_IsNotClassStyle(styleID) || item->referenceCount > 0);
 }
 
 _EXPORT void NU_STYLE_HEIGHT_IMAGE(int styleID)
 {
-
+    StyleItem* item = Array_Get(&GUI.stylesheet.items, styleID);
+    item->imageHeightDimType = IMAGE_DIM_INTRINSIC;
+    item->propertyFlags |= PROPERTY_FLAG_IMAGE_HEIGHT_DIM;
+    GUI.reapplyStylesheet |= (Stylesheet_IsNotClassStyle(styleID) || item->referenceCount > 0);
 }
 
 _EXPORT void NU_STYLE_WIDTH_ASPECT(int styleID)
 {
-
+    StyleItem* item = Array_Get(&GUI.stylesheet.items, styleID);
+    item->imageWidthDimType = IMAGE_DIM_ASPECT;
+    item->propertyFlags |= PROPERTY_FLAG_IMAGE_WIDTH_DIM;
+    GUI.reapplyStylesheet |= (Stylesheet_IsNotClassStyle(styleID) || item->referenceCount > 0);
 }
 
 _EXPORT void NU_STYLE_HEIGHT_ASPECT(int styleID)
 {
-
+    StyleItem* item = Array_Get(&GUI.stylesheet.items, styleID);
+    item->imageHeightDimType = IMAGE_DIM_ASPECT;
+    item->propertyFlags |= PROPERTY_FLAG_IMAGE_HEIGHT_DIM;
+    GUI.reapplyStylesheet |= (Stylesheet_IsNotClassStyle(styleID) || item->referenceCount > 0);
 }
 
 _EXPORT void NU_STYLE_IMAGE_REPEAT(int styleID, enum NuStyleImageRepeatValue value)

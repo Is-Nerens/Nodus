@@ -8,6 +8,7 @@ typedef struct {
     VkImageLayout currentLayout;
     uint16 width;
     uint16 height;
+    uint16 imageViewCount;
 } ImageResource;
 
 typedef struct {
@@ -21,26 +22,39 @@ typedef struct {
  * An image resource may have 1 or many views (if the resource is an atlas)
  */
 typedef struct {
+    const char* filepath;
     float32 u0, v0;
     float32 u1, v1;
     uint16 w, h;
     int32 imageResourceIndex;
+    uint32 nodeReferenceCount;
+    uint32 styleReferenceCount;
 } ImageView;
+
+typedef struct ImageFilepathHandle {
+    int imageHandle;
+    const char* filepath;
+} ImageFilepathHandle;
 
 typedef struct {
     LinearStringmap filepathToHandleMap;
     AtlasBuilder builders[3]; // Builders pack small images into image resources at startup
     int32 buildersCreated;
-    Array groupDescriptorSets;
     Array imageViews;
     Array imageResources;
+    Array imagesAwaitingDescriptorSets;
+    Array viewFreeSlots;
+    Array resourceFreeSlots;
 
-    // Shared Vulkan infrastructure for group descriptor sets
-    VkDescriptorSetLayout setLayout;     // binding 0: sampler2D[8], fragment stage
-    VkDescriptorPool      pool;          // sized for max group count × 8 descriptors
+    VkDescriptorSet bindlessSet;
+    uint32 bindlessMaxTextures;
+
+    // Shared Vulkan infrastructure for bindless descriptor set
+    VkDescriptorSetLayout setLayout;     // binding 0: sampler2D[], fragment stage
+    VkDescriptorPool      pool;          // sized for bindlessMaxTextures descriptors, 1 set
     VkSampler             sampler;       // shared; linear + clamp for now
 
-    // 1x1 white, fills unused slots in a partial last group
+    // 1x1 white, fills unused slots in the bindless array
     VkImage               dummyImage;
     VkDeviceMemory        dummyMemory;
     VkImageView           dummyView;

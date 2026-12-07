@@ -599,91 +599,9 @@ void NU_GenerateDrawlists()
     }
 }
 
-void NU_BeginCanvasRenderTargetPass(NU_Canvas_Context* ctx, Window* window)
-{
-    CanvasRenderTarget* rt = &ctx->renderTarget;
-    Node* node = ctx->node;
-    bool MSAA_4X = Canvas_IS_MSAA_4X(ctx);
-
-    // Clear values
-    VkClearValue clearValues[3] = {0}; uint32 clearValueCount = 0;
-    float r = (float)(node->base.backgroundR) / 255.0f;
-    float g = (float)(node->base.backgroundG) / 255.0f;
-    float b = (float)(node->base.backgroundB) / 255.0f;
-    if (MSAA_4X) {
-        clearValues[0].color        = (VkClearColorValue){{r, g, b, 1.0f}};
-        clearValues[1].depthStencil = (VkClearDepthStencilValue){0.0f, 0};
-        clearValues[2].color        = (VkClearColorValue){{r, g, b, 1.0f}};
-        clearValueCount = 3;
-    }
-    else {
-        clearValues[0].color = (VkClearColorValue){{r, g, b, 1.0f}};
-        clearValues[1].depthStencil = (VkClearDepthStencilValue){0.0f, 0};
-        clearValueCount = 2;
-    }
-
-    // Begin render pass
-    VkRenderPass renderPass = GUI.displayManager.sharedRenderPass;
-    if (MSAA_4X) renderPass = GUI.displayManager.sharedRenderPassMSAA4X;
-    VkRenderPassBeginInfo renderInfo = {0};
-    renderInfo.sType           = VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO;
-    renderInfo.renderPass      = renderPass;
-    renderInfo.framebuffer     = rt->framebuffer;
-    renderInfo.renderArea      = (VkRect2D){ {0,0}, { rt->width, rt->height } };
-    renderInfo.clearValueCount = clearValueCount;
-    renderInfo.pClearValues    = clearValues;
-    VkCommandBuffer cmd = Window_CurrentCommandBuffer(window);
-    vkCmdBeginRenderPass(cmd, &renderInfo, VK_SUBPASS_CONTENTS_INLINE);
-}
-
-inline void NU_EndCanvasRenderTargetPass(NU_Canvas_Context* ctx, Window* window)
-{
-    VkCommandBuffer cmd = Window_CurrentCommandBuffer(window);
-
-    vkCmdEndRenderPass(cmd);
-
-    CanvasRenderTarget* renderTarget = &ctx->renderTarget;
-
-    // MSAA resolve attachment already finishes in its final layout.
-    if (renderTarget->msaaEnabled)
-    {
-        renderTarget->currentLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
-        return;
-    }
-
-    // Non-MSAA transition
-    VkImageMemoryBarrier barrier = {
-        .sType               = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER,
-        .srcAccessMask       = VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT,
-        .dstAccessMask       = VK_ACCESS_SHADER_READ_BIT,
-        .oldLayout           = renderTarget->currentLayout,
-        .newLayout           = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
-        .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
-        .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
-        .image               = renderTarget->image,
-        .subresourceRange    = {
-            .aspectMask     = VK_IMAGE_ASPECT_COLOR_BIT,
-            .baseMipLevel   = 0,
-            .levelCount     = 1,
-            .baseArrayLayer = 0,
-            .layerCount     = 1
-        }
-    };
-
-    vkCmdPipelineBarrier(
-        cmd,
-        VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT,
-        VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT,
-        0, 0, NULL, 0, NULL, 1, &barrier
-    );
-
-    renderTarget->currentLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
-}
-
 void NU_CanvasDraw(NU_Canvas_Context* ctx, Window* window)
 {
     Node* node = ctx->node;
-    CanvasRenderTarget* rt = &ctx->renderTarget;
     ClipBounds* clip = Array_Get(&GUI.displayManager.clipArray, node->clipIndex);
 
     // Compute offsets and clipping bounds
@@ -731,7 +649,7 @@ void NU_CanvasDraw(NU_Canvas_Context* ctx, Window* window)
         &ctx->meshLayer.vertexList,
         0, 0,
         top, bottom, left, right,
-        Canvas_IS_MSAA_4X(ctx)
+        false
     );
 
     // Draw text layers
@@ -745,11 +663,9 @@ void NU_CanvasDraw(NU_Canvas_Context* ctx, Window* window)
             font,
             &layer->textRenderData,
             0, 0,
-            Canvas_IS_MSAA_4X(ctx)
+            false
         );
     }
-
-    ctx->renderTargetUpToDate = true;
 }
 
 void NU_Draw()
@@ -783,6 +699,9 @@ void NU_Draw()
         Array_Init(clippedTextRenderData, sizeof(ClippedGlyphRenderData), 512);
     }
 
+    // Complete partial atlas builds and add images to descriptor sets
+    ImageResourceManager_FlushImagesToGPU(&GUI.imageResourceManager, &GUI.displayManager);
+
     Node* focusedInputNode = NULL;
 
     // For each window
@@ -801,27 +720,6 @@ void NU_Draw()
         float winH = (float)winH_int;
         float dpiScale = win->renderScale;
 
-        // For each canvas in window
-        // Perform an off screen render
-        // to canvas render target if necessary
-        for (uint32 n=0; n<Array_Length(&drawList->canvasNodes); n++)
-        {
-            Node* node = *(Node**)Array_Get(&drawList->canvasNodes, n);
-            NU_Canvas_Context* ctx = Container_Get(&GUI.canvasContexts, node->special.canvas.ctxHandle);
-            if (ctx)
-            {
-                // Update / destroy render target if settings changed -> returns true if changed
-                bool changed = Canvas_CommitDesiredRenderType(ctx, &GUI.displayManager, &GUI.imageResourceManager);
-
-                // If there is a render target and the render target changed -> redraw
-                if (ctx->currentRenderType != NU_CANVAS_TYPE_UNBUFFERED && (changed || !ctx->renderTargetUpToDate)) {
-                     NU_BeginCanvasRenderTargetPass(ctx, win);
-                     NU_CanvasDraw(ctx, win);
-                     NU_EndCanvasRenderTargetPass(ctx, win);
-                 }
-            }
-        }
-
         // Start frame -> start recording commands for the window framebuffer
         if (!Window_StartFrame(win, &GUI.displayManager)) continue;
 
@@ -836,23 +734,8 @@ void NU_Draw()
             Array_Clear(clippedTextRenderData);
         }
 
-        // Lazily create image render groups
-        int renderGroupImageCapacity = Array_Length(&GUI.imageRenderGroups) * 8;
-        int numGroupsToAdd = 0;
-        if (renderGroupImageCapacity < Array_Length(&GUI.imageResourceManager.imageResources)) {
-            int imageCapacityShortfall = Array_Length(&GUI.imageResourceManager.imageResources) - renderGroupImageCapacity;
-            numGroupsToAdd = (imageCapacityShortfall + 7) / 8;
-            for (int j=0; j<numGroupsToAdd; j++) {
-                ImageRenderGroup* newGroup = Array_PushEmpty(&GUI.imageRenderGroups);
-                Array_Init(&newGroup->imagesRenderData, sizeof(ImageRenderData), 16);
-            }
-        }
-
-        // Clear image group renderdata arrays (excluding groups that were just added)
-        for (int j=0; j<Array_Length(&GUI.imageRenderGroups) - numGroupsToAdd; j++) {
-            ImageRenderGroup* imageRenderGroup = Array_Get(&GUI.imageRenderGroups, j);
-            Array_Clear(&imageRenderGroup->imagesRenderData);
-        }
+        // Clear image render data
+        Array_Clear(&GUI.imagesRenderData);
 
         // Construct renderdata for non-clipped nodes
         for (uint32 n=0; n<drawList->drawNodes.size; n++)
@@ -902,15 +785,11 @@ void NU_Draw()
             // Image render data
             if (node->special.image.imageHandle != 0 && node->type == NU_TYPE_IMAGE)
             {
-                // Get image render group
                 int imageHandle = node->special.image.imageHandle;
                 ImageView* imageView = ImageResourceManager_GetImageView(&GUI.imageResourceManager, imageHandle);
-                int groupIndex = imageView->imageResourceIndex / 8;
-                uint8 groupImageIndex = imageView->imageResourceIndex % 8;
-                ImageRenderGroup* imageRenderGroup = Array_Get(&GUI.imageRenderGroups, groupIndex);
 
                 // Create image render data in group
-                ImageRenderData* renderData = Array_PushEmpty(&imageRenderGroup->imagesRenderData);
+                ImageRenderData* renderData = Array_PushEmpty(&GUI.imagesRenderData);
                 renderData->x = node->base.x + NODE_BORDER_LEFT(node) + node->base.padLeft;
                 renderData->y = node->base.y + NODE_BORDER_TOP(node) + node->base.padTop;
                 renderData->z = ComputeZ(node->layer + ABSOLUTE_Z_LAYER * NodeStatePosAbsolute(node), 2);
@@ -924,7 +803,7 @@ void NU_Draw()
                 renderData->clipBottom = node->base.y + node->base.height - NODE_BORDER_BOTTOM(node) - node->base.padBottom;
                 renderData->clipLeft = node->base.x + NODE_BORDER_LEFT(node) + node->base.padLeft;
                 renderData->clipRight = node->base.x + node->base.width - NODE_BORDER_RIGHT(node) - node->base.padRight;
-                renderData->textureIndex = groupImageIndex;
+                renderData->textureIndex = imageView->imageResourceIndex;
                 renderData->filter = node->special.image.filter;
                 renderData->repeat = node->special.image.repeat;
             }
@@ -984,15 +863,11 @@ void NU_Draw()
             // Image render data
             if (node->special.image.imageHandle != 0 && node->type == NU_TYPE_IMAGE)
             {
-                // Get image render group
                 int imageHandle = node->special.image.imageHandle;
                 ImageView* imageView = ImageResourceManager_GetImageView(&GUI.imageResourceManager, imageHandle);
-                int groupIndex = imageView->imageResourceIndex / 8;
-                uint8 groupImageIndex = imageView->imageResourceIndex % 8;
-                ImageRenderGroup* imageRenderGroup = Array_Get(&GUI.imageRenderGroups, groupIndex);
 
                 // Create image render data in group
-                ImageRenderData* renderData = Array_PushEmpty(&imageRenderGroup->imagesRenderData);
+                ImageRenderData* renderData = Array_PushEmpty(&GUI.imagesRenderData);
                 renderData->x = node->base.x + NODE_BORDER_LEFT(node) + node->base.padLeft;
                 renderData->y = node->base.y + NODE_BORDER_TOP(node) + node->base.padTop;
                 renderData->z = ComputeZ(node->layer + ABSOLUTE_Z_LAYER * NodeStatePosAbsolute(node), 2);
@@ -1006,7 +881,7 @@ void NU_Draw()
                 renderData->clipBottom = clip->bottom;
                 renderData->clipLeft = clip->left;
                 renderData->clipRight = clip->right;
-                renderData->textureIndex = groupImageIndex;
+                renderData->textureIndex = imageView->imageResourceIndex;
                 renderData->filter = node->special.image.filter;
                 renderData->repeat = node->special.image.repeat;
             }
@@ -1034,39 +909,11 @@ void NU_Draw()
             Node* node = *(Node**)Array_Get(&drawList->canvasNodes, n);
             NU_Canvas_Context* ctx = Container_Get(&GUI.canvasContexts, node->special.canvas.ctxHandle);
             if (ctx == NULL) continue;
-
-            // Draw to window frame buffer
-            if (ctx->currentRenderType == NU_CANVAS_TYPE_UNBUFFERED) {
-                NU_CanvasDraw(ctx, win);
-            }
-            // Composite already drawn canvas
-            else {
-                ImageRenderData renderData;
-                renderData.x = node->base.x + NODE_BORDER_LEFT(node) + node->base.padLeft;
-                renderData.y = node->base.y + NODE_BORDER_TOP(node) + node->base.padTop;
-                renderData.z = ComputeZ(node->layer + ABSOLUTE_Z_LAYER * NodeStatePosAbsolute(node), 1);
-                renderData.w = floorf(NODE_INNER_WIDTH(node) * dpiScale);
-                renderData.h = floorf(NODE_INNER_HEIGHT(node) * dpiScale);
-                renderData.u0 = 0.0f;
-                renderData.v0 = 0.0f;
-                renderData.u1 = 1.0f;
-                renderData.v1 = 1.0f;
-                renderData.clipTop = 0;
-                renderData.clipBottom = 16000;
-                renderData.clipLeft = 0;
-                renderData.clipRight = 16000;
-                renderData.textureIndex = 0;
-                renderData.filter = IMAGE_FILTER_NEAREST;
-                renderData.repeat = IMAGE_REPEAT_NONE;
-                NU_DrawCanvasRenderTarget(win, &GUI.displayManager, &renderData, ctx->renderTarget.descriptorSet, false);
-            }
+            NU_CanvasDraw(ctx, win);
         }
 
         // Draw images (1 draw call per image render group)
-        for (int i=0; i<Array_Length(&GUI.imageRenderGroups); i++) {
-            ImageRenderGroup* imageRenderGroup = Array_Get(&GUI.imageRenderGroups, i);
-            NU_DrawImages(win, &GUI.displayManager, &GUI.imageResourceManager, imageRenderGroup, false);
-        }
+        NU_DrawImages(win, &GUI.displayManager, &GUI.imageResourceManager, &GUI.imagesRenderData, false);
 
         // End frame -> stop recording commands for the window frame buffer
         Window_EndFrame(win, &GUI.displayManager);

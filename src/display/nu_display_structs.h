@@ -70,6 +70,7 @@ typedef struct DisplayManager
     VkRenderPass          sharedRenderPass;
     VkRenderPass          sharedRenderPassMSAA4X;
     VkDescriptorSetLayout fontSetLayout;   // binding 0, COMBINED_IMAGE_SAMPLER, count 1, fragment
+    VkDescriptorSetLayout bindlessSetLayout;
     VkDescriptorPool      fontPool;
     PFN_vkWaitForPresentKHR vkWaitForPresentKHR;
     VkBool32 presentWaitSupported;

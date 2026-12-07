@@ -39,7 +39,7 @@ typedef struct LinearStringmap
     uint32_t chunkArrayCapacity;
     uint32_t allocSearchStart;
     uint32_t totalChunkCapacity;
-    
+
     // hashmap
     uint8_t* occupancy;
     void* map;
@@ -92,7 +92,7 @@ int LinearStringmap_Init(LinearStringmap* map, uint32_t itemSize, uint32_t mapCa
     uint32_t occupancyRemainder = map->mapCapacity & 7;
     uint32_t occupancyBytes = map->mapCapacity >> 3;
     occupancyBytes += 1 * (occupancyRemainder != 0);
-    map->occupancy = (uint8_t*)calloc(occupancyBytes, 1); 
+    map->occupancy = (uint8_t*)calloc(occupancyBytes, 1);
     if (map->occupancy == NULL) {
         LinearStringmap_Free(map); return 0;
     }
@@ -155,7 +155,7 @@ int LinearStringmap_Resize(LinearStringmap* map)
         return 0;
     }
     map->maxProbes = 1;
-    
+
     // re-insert items
     for (uint32_t j=0; j<oldMapCapacity; j++) {
         if (oldOccupancy[j >> 3] & (1u << (j & 7)))
@@ -188,7 +188,7 @@ char* LinearStringmap_AddKey(LinearStringmap* map, const char* key)
 {
     char* storedKey;
     uint32_t keyLen = strlen(key);
-    
+
     // search chunks for space
     for (uint32_t i=map->allocSearchStart; i<map->chunkArraySize; i++) {
         LinearStringmapChunk* chunk = &map->chunkArray[i];
@@ -228,18 +228,18 @@ char* LinearStringmap_AddKey(LinearStringmap* map, const char* key)
     return storedKey;
 }
 
-int LinearStringmap_Set(LinearStringmap* map, const char* key, void* value)
+const char* LinearStringmap_Set(LinearStringmap* map, const char* key, void* value)
 {
     // resize if surpassed max load factor
     if (map->itemCount * 10 > map->mapCapacity * 7) {
         if (!LinearStringmap_Resize(map)) {
-            return 0;
+            return NULL;
         }
     }
 
     uint32_t probes = 0;
     uint32_t hash = LinearStringmap_Hash(key);
-    while(probes < map->mapCapacity) {
+    while (probes < map->mapCapacity) {
         uint32_t i = (hash + probes) % map->mapCapacity;
 
         // if key exists -> update value
@@ -248,25 +248,26 @@ int LinearStringmap_Set(LinearStringmap* map, const char* key, void* value)
             char* storedKey = *(char**)base;
             if (strcmp(key, storedKey) == 0) {
                 memcpy(base + sizeof(char*), value, map->itemSize);
-                return 1;
+                return storedKey;          // ← existing interned pointer
             }
         }
         else
         {
             LinearStringmap_SetOccupied(map, i);
             char* storedKey = LinearStringmap_AddKey(map, key);
-            if (storedKey == NULL) return 0;
+            if (storedKey == NULL) return NULL;
 
             char* base = (char*)map->map + i * (sizeof(char*) + map->itemSize);
             memcpy(base, &storedKey, sizeof(char*));
             memcpy(base + sizeof(char*), value, map->itemSize);
             map->itemCount++;
-            break;
+            if (probes + 1 > map->maxProbes) map->maxProbes = probes + 1;
+            return storedKey;              // ← fresh interned pointer
         }
         probes++;
     }
-    if (probes + 1 > map->maxProbes) map->maxProbes = probes + 1;
-    return 1;
+    // probe loop exhausted (shouldn't happen below load factor, but be safe)
+    return NULL;
 }
 
 void* LinearStringmap_Get(LinearStringmap* map, const char* key)
@@ -280,6 +281,24 @@ void* LinearStringmap_Get(LinearStringmap* map, const char* key)
             char* storedKey = *(char**)base;
             if (strcmp(key, storedKey) == 0) {
                 return (char*)base + sizeof(char*);
+            }
+        }
+        probes++;
+    }
+    return NULL;
+}
+
+const char* LinearStringmap_GetStableKeyString(LinearStringmap* map, const char* key)
+{
+    uint32_t probes = 0;
+    uint32_t hash = LinearStringmap_Hash(key);
+    while (probes < map->mapCapacity) {
+        uint32_t i = (hash + probes) % map->mapCapacity;
+        if (LinearStringmap_IsOccupied(map, i)) {
+            char* base = (char*)map->map + i * (sizeof(char*) + map->itemSize);
+            char* storedKey = *(char**)base;
+            if (strcmp(key, storedKey) == 0) {
+                return storedKey;
             }
         }
         probes++;

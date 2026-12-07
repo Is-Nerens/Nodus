@@ -333,6 +333,18 @@ enum NuStyleAlignValue
   NU_STYLE_ALIGN_BOTTOM,
 };
 
+enum NuStyleImageRepeatValue {
+    NU_STYLE_IMAGE_REPEAT_NONE,
+    NU_STYLE_IMAGE_REPEAT_HORIZONTAL,
+    NU_STYLE_IMAGE_REPEAT_VERTICAL,
+    NU_STYLE_IMAGE_REPEAT_BOTH
+};
+
+enum NuStyleImageFilterValue {
+    NU_STYLE_IMAGE_FILTER_LINEAR,
+    NU_STYLE_IMAGE_FILTER_NEAREST
+};
+
 // ---------------------
 // --- Event Structs ---
 // ---------------------
@@ -453,6 +465,7 @@ _IMPORT void NU_SET_CLASS(NuNode* node, const char* class);
 _IMPORT void NU_REMOVE_CLASS(NuNode* node);
 
 _IMPORT void NU_LOAD_FONT(const char* name, int size, int weight, const char* filepathTTF);
+_IMPORT bool NU_UNLOAD_IMAGE(const char* filepath);
 
 _IMPORT int NU_CLASS_STYLE(const char* class);
 _IMPORT int NU_CLASS_HOVER_STYLE(int classStyleID);
@@ -539,7 +552,9 @@ _IMPORT void NU_STYLE_PADDING_BOTTOM(int styleID, uint8_t value);
 _IMPORT void NU_STYLE_PADDING_LEFT(int styleID, uint8_t value);
 _IMPORT void NU_STYLE_PADDING_RIGHT(int styleID, uint8_t value);
 _IMPORT void NU_STYLE_FONT(int styleID, const char* name);
-
+_IMPORT void NU_STYLE_IMAGE_SOURCE(int styleID, const char* filepath);
+_IMPORT void NU_STYLE_IMAGE_REPEAT(int styleID, enum NuStyleImageRepeatValue value);
+_IMPORT void NU_STYLE_IMAGE_FILTER(int styleID, enum NuStyleImageFilterValue value);
 // Stable base node member variable read access
 _IMPORT const NuBaseReadonly* NU_BASE_GET(const NuNode* node);
 
@@ -787,7 +802,6 @@ _IMPORT void NU_CANVAS_DRAW_DASHED_LINE(
     uint32_t dashPatternLen,
     NuColor color
 );
-_IMPORT void NU_CANVAS_SET_RENDER_TYPE(int contextID, NuCanvasRenderType renderType);
 _IMPORT void NU_CANVAS_SET_FONT(int context, const char* fontName);
 _IMPORT void NU_CANVAS_DRAW_TEXT(
     int context,

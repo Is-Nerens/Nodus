@@ -164,81 +164,14 @@ void NU_DrawBorderRects(
     vkCmdDraw(cmd, 6, (uint32)Array_Length(borderRects), 0, 0);
 }
 
-void NU_DrawCanvasRenderTarget(
-    Window* window,
-    DisplayManager* displayManager,
-    ImageRenderData* imageRenderData,
-    VkDescriptorSet renderTargetDescriptorSet,
-    bool MSAA_4X)
-{
-    VkCommandBuffer cmd = Window_CurrentCommandBuffer(window);
-    NuPipeline pipeline = MSAA_4X ? displayManager->pipelines.imagePipelineMSAA4X : displayManager->pipelines.imagePipeline;
-
-    vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, pipeline.handle);
-
-    // Dynamic viewport / scissor (full window)
-    VkViewport vp = {
-        0.0f, 0.0f,
-        Swapchain_Width(&window->swapchain),
-        Swapchain_Height(&window->swapchain),
-        0.0f, 1.0f
-    };
-    VkRect2D sc = {
-        {0, 0},
-        {
-            Swapchain_Width(&window->swapchain),
-            Swapchain_Height(&window->swapchain)
-        }
-    };
-    vkCmdSetViewport(cmd, 0, 1, &vp);
-    vkCmdSetScissor(cmd, 0, 1, &sc);
-
-    // Push constants: screen W/H + image offset
-    float push[4] = {
-        Swapchain_Width(&window->swapchain),
-        Swapchain_Height(&window->swapchain),
-        0.0f,
-        0.0f
-    };
-    vkCmdPushConstants(cmd, pipeline.layout, VK_SHADER_STAGE_VERTEX_BIT, 0, sizeof(push), push);
-
-    // Bind the canvas descriptor set (slot 0 = resolved view)
-    VkDescriptorSet sets[1] = { renderTargetDescriptorSet };
-    vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, pipeline.layout, 0, 1, sets, 0, NULL);
-
-    // Upload instance data
-    VkDeviceSize bytes = sizeof(ImageRenderData);
-    ArenaAllocGPU alloc = ArenaAllocatorGPU_Alloc(&displayManager->gpuArenaAlloc, bytes, 16);
-    if (alloc.buffer == VK_NULL_HANDLE) {
-        ErrorSystem_AddError(&GUI.errorSystem, "<Vulkan Error> canvas image arena alloc failed");
-        return;
-    }
-    memcpy((char*)alloc.mapped + alloc.offset, imageRenderData, sizeof(ImageRenderData));
-
-    // Bind quad buffer + instance buffer
-    VkBuffer bufs[2] = { quadBuffer, alloc.buffer };
-    VkDeviceSize offsets[2] = { 0, alloc.offset };
-    vkCmdBindVertexBuffers(cmd, 0, 2, bufs, offsets);
-
-    vkCmdDraw(cmd, 6, 1, 0, 0);
-}
-
 void NU_DrawImages(
     Window* window,
     DisplayManager* displayManager,
     ImageResourceManager* imageResourceManager,
-    ImageRenderGroup* imageRenderGroup,
+    Array* imagesRenderData,
     bool MSAA_4X)
 {
-    Array* imagesRenderData = &imageRenderGroup->imagesRenderData;
     if (Array_Length(imagesRenderData) == 0) return;
-
-    // Bounds-check the group index against the descriptor set array
-    if (imageRenderGroup->groupIndex < 0 ||
-        (uint32)imageRenderGroup->groupIndex >= Array_Length(&imageResourceManager->groupDescriptorSets)) {
-        ErrorSystem_AddError(&GUI.errorSystem, "<Vulkan Error> image group index out of range");
-        return;
-    }
 
     // Get command buffer
     VkCommandBuffer cmd = Window_CurrentCommandBuffer(window);
@@ -276,10 +209,8 @@ void NU_DrawImages(
     };
     vkCmdPushConstants(cmd, pipeline.layout, VK_SHADER_STAGE_VERTEX_BIT, 0, sizeof(push), push);
 
-    // Bind this group's descriptor set (set 0: uTextures[8])
-    VkDescriptorSet sets[1] = {
-        ((VkDescriptorSet*)imageResourceManager->groupDescriptorSets.data)[imageRenderGroup->groupIndex]
-    };
+    // Bind the single bindless descriptor set (set 0: uTextures[])
+    VkDescriptorSet sets[1] = { imageResourceManager->bindlessSet };
     vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, pipeline.layout, 0, 1, sets, 0, NULL);
 
     // Upload instance data

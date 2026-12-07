@@ -2,6 +2,7 @@
 
 void AtlasBuilder_Init(AtlasBuilder* a, uint16 w, uint16 h)
 {
+    a->imageResourceIndex = -1;
     a->w = w;
     a->h = h;
     a->x = 0;

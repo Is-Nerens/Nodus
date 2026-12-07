@@ -81,6 +81,18 @@ enum NuStyleAlignValue {
   NU_STYLE_ALIGN_BOTTOM,
 };
 
+enum NuStyleImageRepeatValue {
+    NU_STYLE_IMAGE_REPEAT_NONE,
+    NU_STYLE_IMAGE_REPEAT_HORIZONTAL,
+    NU_STYLE_IMAGE_REPEAT_VERTICAL,
+    NU_STYLE_IMAGE_REPEAT_BOTH
+};
+
+enum NuStyleImageFilterValue {
+    NU_STYLE_IMAGE_FILTER_LINEAR,
+    NU_STYLE_IMAGE_FILTER_NEAREST
+};
+
 typedef struct StylesheetVariable
 {
     enum StylesheetVariableDtype type;

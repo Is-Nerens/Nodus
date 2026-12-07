@@ -586,6 +586,13 @@ uint64 Stylesheet_ParseProperty(
         case STYLE_IMAGE_SOURCE_PROPERTY: {
             int imageHandle = ImageResourceManager_ImageHandleFromFilepath(imageResouceManager, text);
 
+            // Decrement reference count of previous style image (if there is one)
+            if (item->imageHandle != 0) {
+                ImageResourceManager_DecrementImageStyleReferenceCount(&GUI.imageResourceManager, item->imageHandle);
+            }
+            // Increment style reference count of image
+            ImageResourceManager_IncrementImageStyleReferenceCount(&GUI.imageResourceManager, imageHandle);
+
             // Image not loaded yet
             if (imageHandle == 0) {
                 imageHandle = ImageResourceManager_LoadImage(imageResouceManager, displayManager, text);
@@ -596,26 +603,26 @@ uint64 Stylesheet_ParseProperty(
                 item->imageHandle = imageHandle;
                 propertyFlagsSet |= PROPERTY_FLAG_IMAGE;
             }
+
             break;
         }
 
         case STYLE_IMAGE_REPEAT_PROPERTY: {
-            switch(text[0]) {
-                case 'h': {
-                    item->imageRepeat = IMAGE_REPEAT_HORIZONTAL;
-                    propertyFlagsSet |= PROPERTY_FLAG_IMAGE_REPEAT;
-                    break;
-                }
-                case 'v': {
-                    item->imageRepeat = IMAGE_REPEAT_VERTICAL;
-                    propertyFlagsSet |= PROPERTY_FLAG_IMAGE_REPEAT;
-                    break;
-                }
-                case 'b': {
-                    item->imageRepeat = IMAGE_REPEAT_BOTH;
-                    propertyFlagsSet |= PROPERTY_FLAG_IMAGE_REPEAT;
-                    break;
-                }
+            if (stringEquals(text, "horizontal")) {
+                item->imageRepeat = IMAGE_REPEAT_HORIZONTAL;
+                propertyFlagsSet |= PROPERTY_FLAG_IMAGE_REPEAT;
+            }
+            else if (stringEquals(text, "vertical")) {
+                item->imageRepeat = IMAGE_REPEAT_VERTICAL;
+                propertyFlagsSet |= PROPERTY_FLAG_IMAGE_REPEAT;
+            }
+            else if (stringEquals(text, "both")) {
+                item->imageRepeat = IMAGE_REPEAT_BOTH;
+                propertyFlagsSet |= PROPERTY_FLAG_IMAGE_REPEAT;
+            }
+            else if (stringEquals(text, "none")) {
+                item->imageRepeat = IMAGE_REPEAT_NONE;
+                propertyFlagsSet |= PROPERTY_FLAG_IMAGE_REPEAT;
             }
             break;
         }
@@ -658,93 +665,6 @@ void Stylesheet_ParseVariableProperty(Stylesheet* ss, const enum StylesheetToken
 {
     switch (token)
     {
-        // Set layout direction
-        case STYLE_LAYOUT_DIRECTION_PROPERTY:
-            switch(variable.type)
-            {
-                case STYLESHEET_VARIABLE_DTYPE_VERTICAL:
-                    item->layoutFlags |= LAYOUT_VERTICAL;
-                    item->propertyFlags |= PROPERTY_FLAG_LAYOUT_DIR; break;
-                    break;
-                case STYLESHEET_VARIABLE_DTYPE_HORIZONTAL:
-                    item->propertyFlags |= PROPERTY_FLAG_LAYOUT_DIR; break;
-                default:
-                    break;
-            }
-            break;
-
-        // Set growth
-        case STYLE_GROW_PROPERTY:
-            switch(variable.type)
-            {
-                case STYLESHEET_VARIABLE_DTYPE_VERTICAL: item->layoutFlags |= GROW_VERTICAL; break;
-                case STYLESHEET_VARIABLE_DTYPE_HORIZONTAL: item->layoutFlags |= GROW_HORIZONTAL; break;
-                case STYLESHEET_VARIABLE_DTYPE_BOTH: item->layoutFlags |= (GROW_HORIZONTAL | GROW_VERTICAL); break;
-                case STYLESHEET_VARIABLE_DTYPE_NONE: item->layoutFlags &= ~(GROW_HORIZONTAL | GROW_VERTICAL); break;
-                default: break;
-            }
-            item->propertyFlags |= PROPERTY_FLAG_GROW;
-            break;
-
-        // Set overflow behaviour
-        case STYLE_OVERFLOW_V_PROPERTY:
-            switch(variable.type)
-            {
-                case STYLESHEET_VARIABLE_DTYPE_SCROLL:
-                    item->layoutFlags |= OVERFLOW_VERTICAL_SCROLL;
-                    item->propertyFlags |= PROPERTY_FLAG_VERTICAL_SCROLL; break;
-                case STYLESHEET_VARIABLE_DTYPE_HORIZONTAL:
-                    item->propertyFlags |= PROPERTY_FLAG_VERTICAL_SCROLL; break;
-                default:
-                    break;
-            }
-            break;
-
-        case STYLE_OVERFLOW_H_PROPERTY:
-            switch(variable.type)
-            {
-                case STYLESHEET_VARIABLE_DTYPE_SCROLL:
-                    item->layoutFlags |= OVERFLOW_HORIZONTAL_SCROLL;
-                    item->propertyFlags |= PROPERTY_FLAG_HORIZONTAL_SCROLL; break;
-                case STYLESHEET_VARIABLE_DTYPE_HORIZONTAL:
-                    item->propertyFlags |= PROPERTY_FLAG_HORIZONTAL_SCROLL; break;
-                default:
-                    break;
-            }
-            break;
-
-        // Relative/Absolute positioning
-        case STYLE_POSITION_PROPERTY:
-            if (variable.type == STYLESHEET_VARIABLE_DTYPE_ABSOLUTE) {
-                item->layoutFlags |= POSITION_ABSOLUTE;
-                item->propertyFlags |= PROPERTY_FLAG_POSITION_ABSOLUTE;
-            } else if (variable.type == STYLESHEET_VARIABLE_DTYPE_RELATIVE) {
-                item->propertyFlags |= PROPERTY_FLAG_POSITION_ABSOLUTE;
-            }
-            break;
-
-        // Hide/show
-        case STYLE_HIDE_PROPERTY:
-            if (variable.type == STYLESHEET_VARIABLE_DTYPE_TRUE) {
-                item->layoutFlags |= HIDDEN;
-                item->propertyFlags |= PROPERTY_FLAG_HIDDEN;
-            }
-            else if (variable.type == STYLESHEET_VARIABLE_DTYPE_FALSE) {
-                item->propertyFlags |= PROPERTY_FLAG_HIDDEN;
-            }
-            break;
-
-        // Ignore mouse
-        case STYLE_IGNORE_MOUSE_PROPERTY:
-            if (variable.type == STYLESHEET_VARIABLE_DTYPE_TRUE) {
-                item->layoutFlags |= IGNORE_MOUSE;
-                item->propertyFlags |= PROPERTY_FLAG_IGNORE_MOUSE;
-            }
-            else if (variable.type == STYLESHEET_VARIABLE_DTYPE_FALSE) {
-                item->propertyFlags |= PROPERTY_FLAG_IGNORE_MOUSE;
-            }
-            break;
-
         // Set gap
         case STYLE_GAP_PROPERTY:
             if (variable.type == STYLESHEET_VARIABLE_DTYPE_NUMBER) {
@@ -759,14 +679,6 @@ void Stylesheet_ParseVariableProperty(Stylesheet* ss, const enum StylesheetToken
                 item->preferredWidth = variable.value;
                 item->imageWidthDimType = IMAGE_DIM_SPECIFIC;
                 item->propertyFlags |= PROPERTY_FLAG_PREFERRED_WIDTH;
-                item->propertyFlags |= PROPERTY_FLAG_IMAGE_WIDTH_DIM;
-            }
-            else if (variable.type == STYLESHEET_VARIABLE_DTYPE_IMAGE) {
-                item->imageWidthDimType = IMAGE_DIM_INTRINSIC;
-                item->propertyFlags |= PROPERTY_FLAG_IMAGE_WIDTH_DIM;
-            }
-            else if (variable.type == STYLESHEET_VARIABLE_DTYPE_ASPECT) {
-                item->imageWidthDimType = IMAGE_DIM_ASPECT;
                 item->propertyFlags |= PROPERTY_FLAG_IMAGE_WIDTH_DIM;
             }
             break;
@@ -795,14 +707,6 @@ void Stylesheet_ParseVariableProperty(Stylesheet* ss, const enum StylesheetToken
                 item->propertyFlags |= PROPERTY_FLAG_PREFERRED_HEIGHT;
                 item->propertyFlags |= PROPERTY_FLAG_IMAGE_HEIGHT_DIM;
             }
-            else if (variable.type == STYLESHEET_VARIABLE_DTYPE_IMAGE) {
-                item->imageHeightDimType = IMAGE_DIM_INTRINSIC;
-                item->propertyFlags |= PROPERTY_FLAG_IMAGE_HEIGHT_DIM;
-            }
-            else if (variable.type == STYLESHEET_VARIABLE_DTYPE_ASPECT) {
-                item->imageHeightDimType = IMAGE_DIM_ASPECT;
-                item->propertyFlags |= PROPERTY_FLAG_IMAGE_HEIGHT_DIM;
-            }
             break;
 
         // Set min height
@@ -818,86 +722,6 @@ void Stylesheet_ParseVariableProperty(Stylesheet* ss, const enum StylesheetToken
             if (variable.type == STYLESHEET_VARIABLE_DTYPE_NUMBER) {
                 item->maxHeight = variable.value;
                 item->propertyFlags |= PROPERTY_FLAG_MAX_HEIGHT;
-            }
-            break;
-
-        // Set horizontal alignment
-        case STYLE_ALIGN_H_PROPERTY:
-            switch(variable.type) {
-                case STYLESHEET_VARIABLE_DTYPE_LEFT:
-                    item->horizontalAlignment = 0;
-                    item->propertyFlags |= PROPERTY_FLAG_ALIGN_H;
-                    break;
-                case STYLESHEET_VARIABLE_DTYPE_CENTER:
-                    item->horizontalAlignment = 1;
-                    item->propertyFlags |= PROPERTY_FLAG_ALIGN_H;
-                    break;
-                case STYLESHEET_VARIABLE_DTYPE_RIGHT:
-                    item->horizontalAlignment = 2;
-                    item->propertyFlags |= PROPERTY_FLAG_ALIGN_H;
-                    break;
-                default:
-                    break;
-            }
-            break;
-
-        // Set vertical alignment
-        case STYLE_ALIGN_V_PROPERTY:
-            switch(variable.type) {
-                case STYLESHEET_VARIABLE_DTYPE_TOP:
-                    item->verticalAlignment = 0;
-                    item->propertyFlags |= PROPERTY_FLAG_ALIGN_V;
-                    break;
-                case STYLESHEET_VARIABLE_DTYPE_CENTER:
-                    item->verticalAlignment = 1;
-                    item->propertyFlags |= PROPERTY_FLAG_ALIGN_V;
-                    break;
-                case STYLESHEET_VARIABLE_DTYPE_BOTTOM:
-                    item->verticalAlignment = 2;
-                    item->propertyFlags |= PROPERTY_FLAG_ALIGN_V;
-                    break;
-                default:
-                    break;
-            }
-            break;
-
-        // Set horizontal text alignment
-        case STYLE_TEXT_ALIGN_H_PROPERTY:
-            switch(variable.type) {
-                case STYLESHEET_VARIABLE_DTYPE_LEFT:
-                    item->horizontalTextAlignment = 0;
-                    item->propertyFlags |= PROPERTY_FLAG_TEXT_ALIGN_H;
-                    break;
-                case STYLESHEET_VARIABLE_DTYPE_CENTER:
-                    item->horizontalTextAlignment = 1;
-                    item->propertyFlags |= PROPERTY_FLAG_TEXT_ALIGN_H;
-                    break;
-                case STYLESHEET_VARIABLE_DTYPE_RIGHT:
-                    item->horizontalTextAlignment = 2;
-                    item->propertyFlags |= PROPERTY_FLAG_TEXT_ALIGN_H;
-                    break;
-                default:
-                    break;
-            }
-            break;
-
-        // Set vertical text alignment
-        case STYLE_TEXT_ALIGN_V_PROPERTY:
-            switch(variable.type) {
-                case STYLESHEET_VARIABLE_DTYPE_TOP:
-                    item->verticalTextAlignment = 0;
-                    item->propertyFlags |= PROPERTY_FLAG_TEXT_ALIGN_V;
-                    break;
-                case STYLESHEET_VARIABLE_DTYPE_CENTER:
-                    item->verticalTextAlignment = 1;
-                    item->propertyFlags |= PROPERTY_FLAG_TEXT_ALIGN_V;
-                    break;
-                case STYLESHEET_VARIABLE_DTYPE_BOTTOM:
-                    item->verticalTextAlignment = 2;
-                    item->propertyFlags |= PROPERTY_FLAG_TEXT_ALIGN_V;
-                    break;
-                default:
-                    break;
             }
             break;
 
@@ -940,10 +764,6 @@ void Stylesheet_ParseVariableProperty(Stylesheet* ss, const enum StylesheetToken
                 item->propertyFlags |= PROPERTY_FLAG_BACKGROUND;
                 item->propertyFlags &= ~PROPERTY_FLAG_HIDE_BACKGROUND;
                 item->layoutFlags &= ~HIDE_BACKGROUND;
-            }
-            else if (variable.type == STYLESHEET_VARIABLE_DTYPE_NONE) {
-                item->propertyFlags |= PROPERTY_FLAG_HIDE_BACKGROUND;
-                item->layoutFlags |= HIDE_BACKGROUND;
             }
             break;
         }
@@ -1104,59 +924,6 @@ void Stylesheet_ParseVariableProperty(Stylesheet* ss, const enum StylesheetToken
             }
             break;
 
-        case STYLE_IMAGE_REPEAT_PROPERTY: {
-            switch(variable.type) {
-                case STYLESHEET_VARIABLE_DTYPE_HORIZONTAL: {
-                    item->imageRepeat = IMAGE_REPEAT_HORIZONTAL;
-                    item->propertyFlags |= PROPERTY_FLAG_IMAGE_REPEAT;
-                    break;
-                }
-                case STYLESHEET_VARIABLE_DTYPE_VERTICAL: {
-                    item->imageRepeat = IMAGE_REPEAT_VERTICAL;
-                    item->propertyFlags |= PROPERTY_FLAG_IMAGE_REPEAT;
-                    break;
-                }
-                case STYLESHEET_VARIABLE_DTYPE_BOTH: {
-                    item->imageRepeat = IMAGE_REPEAT_BOTH;
-                    item->propertyFlags |= PROPERTY_FLAG_IMAGE_REPEAT;
-                    break;
-                }
-                default:
-                    break;
-            }
-            break;
-        }
-
-        case STYLE_IMAGE_FILTER_PROPERTY: {
-            if (variable.type == STYLESHEET_VARIABLE_DTYPE_LINEAR) {
-                item->imageFilter = IMAGE_FILTER_LINEAR;
-                item->propertyFlags |= PROPERTY_FLAG_IMAGE_FILTER;
-            }
-            else if (variable.type == STYLESHEET_VARIABLE_DTYPE_NEAREST) {
-                item->imageFilter = IMAGE_FILTER_NEAREST;
-                item->propertyFlags |= PROPERTY_FLAG_IMAGE_FILTER;
-            }
-            break;
-        }
-
-        case STYLE_FONT_PROPERTY: {
-            if (variable.type == STYLESHEET_VARIABLE_DTYPE_NUMBER) {
-                item->fontIdx = variable.value;
-                item->propertyFlags |= PROPERTY_FLAG_FONT;
-            }
-            break;
-        }
-
-        case STYLE_INPUT_TYPE_PROPERTY:
-            if (variable.type == STYLESHEET_VARIABLE_DTYPE_INPUT_NUMBER) {
-                item->propertyFlags |= PROPERTY_FLAG_INPUT_TYPE;
-                item->inputType = 1;
-            }
-            else {
-                item->inputType = 0;
-            }
-            break;
-
         default:
             break;
     }
@@ -1185,58 +952,7 @@ void Stylesheet_ParseVariable(Stylesheet* ss, const char* text, int textLen, int
 {
     NuColor color;
     int _int;
-    if (strcmp(text, "v") == 0) {
-        *typeOut = STYLESHEET_VARIABLE_DTYPE_VERTICAL;
-    }
-    else if (strcmp(text, "h") == 0) {
-        *typeOut = STYLESHEET_VARIABLE_DTYPE_HORIZONTAL;
-    }
-    else if (strcmp(text, "b") == 0) {
-        *typeOut = STYLESHEET_VARIABLE_DTYPE_BOTH;
-    }
-    else if (strcmp(text, "s") == 0) {
-        *typeOut = STYLESHEET_VARIABLE_DTYPE_SCROLL;
-    }
-    else if (strcmp(text, "none") == 0) {
-        *typeOut = STYLESHEET_VARIABLE_DTYPE_NONE;
-    }
-    else if (strcmp(text, "left") == 0) {
-        *typeOut = STYLESHEET_VARIABLE_DTYPE_LEFT;
-    }
-    else if (strcmp(text, "right") == 0) {
-        *typeOut = STYLESHEET_VARIABLE_DTYPE_RIGHT;
-    }
-    else if (strcmp(text, "top") == 0) {
-        *typeOut = STYLESHEET_VARIABLE_DTYPE_TOP;
-    }
-    else if (strcmp(text, "bottom") == 0) {
-        *typeOut = STYLESHEET_VARIABLE_DTYPE_BOTTOM;
-    }
-    else if (strcmp(text, "center") == 0) {
-        *typeOut = STYLESHEET_VARIABLE_DTYPE_CENTER;
-    }
-    else if (strcmp(text, "true") == 0) {
-        *typeOut = STYLESHEET_VARIABLE_DTYPE_TRUE;
-    }
-    else if (strcmp(text, "false") == 0) {
-        *typeOut = STYLESHEET_VARIABLE_DTYPE_FALSE;
-    }
-    else if (strcmp(text, "absolute") == 0) {
-        *typeOut = STYLESHEET_VARIABLE_DTYPE_ABSOLUTE;
-    }
-    else if (strcmp(text, "relative") == 0) {
-        *typeOut = STYLESHEET_VARIABLE_DTYPE_RELATIVE;
-    }
-    else if (strcmp(text, "linear") == 0) {
-        *typeOut = STYLESHEET_VARIABLE_DTYPE_LINEAR;
-    }
-    else if (strcmp(text, "nearest") == 0) {
-        *typeOut = STYLESHEET_VARIABLE_DTYPE_NEAREST;
-    }
-    else if (strcmp(text, "number") == 0) {
-        *typeOut = STYLESHEET_VARIABLE_DTYPE_INPUT_NUMBER;
-    }
-    else if (Stylesheet_ParseHexcode(text, textLen, &color)) {
+    if (Stylesheet_ParseHexcode(text, textLen, &color)) {
         *valueOut = PackColorIntoInt32(color);
         *typeOut = STYLESHEET_VARIABLE_DTYPE_RGB;
     }
@@ -1245,15 +961,8 @@ void Stylesheet_ParseVariable(Stylesheet* ss, const char* text, int textLen, int
         *typeOut = STYLESHEET_VARIABLE_DTYPE_NUMBER;
     }
     else {
-        void* foundFont = LinearStringmap_Get(&ss->fontNameIndexMap, text);
-        if (foundFont) {
-            *valueOut = *(uint8*)foundFont;
-            *typeOut = STYLESHEET_VARIABLE_DTYPE_NUMBER;
-        }
-        else {
-            *valueOut = 0;
-            *typeOut = STYLESHEET_VARIABLE_DTYPE_UNKNOWN;
-        }
+        *valueOut = 0;
+        *typeOut = STYLESHEET_VARIABLE_DTYPE_UNKNOWN;
     }
 }
 

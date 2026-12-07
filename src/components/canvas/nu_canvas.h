@@ -35,7 +35,7 @@ typedef struct {
     bool isMeshLayer;
     float32 zLayer;
 
-    // Render target (Optional)
+    // Render target (Not Implemented)
     CanvasRenderTarget renderTarget;
     CanvasRenderType desiredRenderType;
     CanvasRenderType currentRenderType;

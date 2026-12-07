@@ -637,6 +637,14 @@ void NU_Parse_Property(const enum NU_XML_TOKEN token, Node* currentNode, char* p
 
             int imageHandle = ImageResourceManager_ImageHandleFromFilepath(&GUI.imageResourceManager, ptext);
 
+            // Decrement reference count of previous style image (if there is one)
+            if (currentNode->special.image.imageHandle != 0) {
+                ImageResourceManager_DecrementImageNodeReferenceCount(&GUI.imageResourceManager, currentNode->special.image.imageHandle);
+            }
+            // Increment style reference count of image
+            ImageResourceManager_IncrementImageNodeReferenceCount(&GUI.imageResourceManager, imageHandle);
+
+
             // Image not loaded yet
             if (imageHandle == 0) {
                 imageHandle = ImageResourceManager_LoadImage(&GUI.imageResourceManager, &GUI.displayManager, ptext);

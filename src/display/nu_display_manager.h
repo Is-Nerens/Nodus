@@ -139,6 +139,25 @@ int DisplayManager_CreateVulkanDevices(DisplayManager* displayManager)
     }
 #endif
 
+    // Bindless descriptor indexing support (required)
+    VkPhysicalDeviceDescriptorIndexingFeatures indexingFeatures = {0};
+    indexingFeatures.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DESCRIPTOR_INDEXING_FEATURES;
+    VkPhysicalDeviceVulkan12Features vk12Features = {0};
+    vk12Features.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES;
+    vk12Features.pNext = &indexingFeatures;
+    VkPhysicalDeviceFeatures2 bindlessQuery = {0};
+    bindlessQuery.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
+    bindlessQuery.pNext = &vk12Features;
+    vkGetPhysicalDeviceFeatures2(physicalDevice, &bindlessQuery);
+    if (!vk12Features.descriptorIndexing ||
+        !indexingFeatures.shaderSampledImageArrayNonUniformIndexing ||
+        !indexingFeatures.descriptorBindingPartiallyBound ||
+        !indexingFeatures.descriptorBindingSampledImageUpdateAfterBind ||
+        !indexingFeatures.runtimeDescriptorArray) {
+        ErrorSystem_AddError(&GUI.errorSystem, "<Vulkan Error> Device does not support required bindless descriptor indexing features");
+        return 0;
+    }
+
     // Create a logical device
     float priority = 1.0f;
     VkDeviceQueueCreateInfo qci = {0};
@@ -167,6 +186,22 @@ int DisplayManager_CreateVulkanDevices(DisplayManager* displayManager)
     presentIdFeatures.presentId = presentWaitSupported;
     presentIdFeatures.pNext = &presentWaitFeatures;
 
+    // Bindless descriptor indexing feature chain
+    VkPhysicalDeviceDescriptorIndexingFeatures indexing = {0};
+    indexing.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DESCRIPTOR_INDEXING_FEATURES;
+    indexing.shaderSampledImageArrayNonUniformIndexing = VK_TRUE;
+    indexing.descriptorBindingPartiallyBound = VK_TRUE;
+    indexing.descriptorBindingSampledImageUpdateAfterBind = VK_TRUE;
+    indexing.runtimeDescriptorArray = VK_TRUE;
+
+    VkPhysicalDeviceVulkan12Features vk12 = {0};
+    vk12.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES;
+    vk12.descriptorIndexing = VK_TRUE;
+    vk12.pNext = &indexing;
+    if (presentWaitSupported) {
+        indexing.pNext = &presentIdFeatures;
+    }
+
     // Dual source blend feature
     VkPhysicalDeviceFeatures features = {0};
     features.dualSrcBlend = VK_TRUE;
@@ -179,7 +214,7 @@ int DisplayManager_CreateVulkanDevices(DisplayManager* displayManager)
     dci.enabledExtensionCount = deviceExtCount;
     dci.ppEnabledExtensionNames = deviceExts;
     dci.pEnabledFeatures = &features;
-    dci.pNext = presentWaitSupported ? &presentIdFeatures : NULL;
+    dci.pNext = &vk12;
 
     // Create device
     VkDevice device = VK_NULL_HANDLE;
@@ -188,6 +223,7 @@ int DisplayManager_CreateVulkanDevices(DisplayManager* displayManager)
         return 0;
     }
     displayManager->presentWaitSupported = presentWaitSupported;
+    displayManager->bindlessSetLayout = VK_NULL_HANDLE;
     VkQueue graphicsQueue = VK_NULL_HANDLE;
     vkGetDeviceQueue(device, graphicsFamily, 0, &graphicsQueue);
 
@@ -245,6 +281,37 @@ int DisplayManager_CreateVulkanDevices(DisplayManager* displayManager)
         return 0;
     }
 
+    // Bindless descriptor set layout (binding 0: sampler2D[], fragment stage)
+    VkDescriptorSetLayoutBinding bindlessBinding = {0};
+    bindlessBinding.binding            = 0;
+    bindlessBinding.descriptorType     = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
+    bindlessBinding.descriptorCount    = 4096;
+    bindlessBinding.stageFlags         = VK_SHADER_STAGE_FRAGMENT_BIT;
+    bindlessBinding.pImmutableSamplers = NULL;
+
+    VkDescriptorBindingFlags bindlessBindingFlags =
+        VK_DESCRIPTOR_BINDING_PARTIALLY_BOUND_BIT |
+        VK_DESCRIPTOR_BINDING_UPDATE_AFTER_BIND_BIT;
+    VkDescriptorSetLayoutBindingFlagsCreateInfo bindlessBindingFlagsInfo = {0};
+    bindlessBindingFlagsInfo.sType         = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_BINDING_FLAGS_CREATE_INFO;
+    bindlessBindingFlagsInfo.bindingCount  = 1;
+    bindlessBindingFlagsInfo.pBindingFlags = &bindlessBindingFlags;
+
+    VkDescriptorSetLayoutCreateInfo bindlessLayoutInfo = {0};
+    bindlessLayoutInfo.sType        = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO;
+    bindlessLayoutInfo.pNext        = &bindlessBindingFlagsInfo;
+    bindlessLayoutInfo.flags        = VK_DESCRIPTOR_SET_LAYOUT_CREATE_UPDATE_AFTER_BIND_POOL_BIT;
+    bindlessLayoutInfo.bindingCount = 1;
+    bindlessLayoutInfo.pBindings    = &bindlessBinding;
+    if (vkCreateDescriptorSetLayout(device, &bindlessLayoutInfo, NULL, &displayManager->bindlessSetLayout) != VK_SUCCESS) {
+        vkDestroyDescriptorPool(device, displayManager->fontPool, NULL);
+        vkDestroyDescriptorSetLayout(device, displayManager->fontSetLayout, NULL);
+        displayManager->fontPool = VK_NULL_HANDLE;
+        displayManager->fontSetLayout = VK_NULL_HANDLE;
+        ErrorSystem_AddError(&GUI.errorSystem, "<Vulkan Error> bindless descriptor set layout failed");
+        return 0;
+    }
+
     displayManager->instance = instance;
     displayManager->physicalDevice = physicalDevice;
     displayManager->device = device;
@@ -274,6 +341,9 @@ void DisplayManager_DestroyVulkanDevices(DisplayManager* displayManager)
         }
         if (displayManager->fontSetLayout != VK_NULL_HANDLE) {
             vkDestroyDescriptorSetLayout(displayManager->device, displayManager->fontSetLayout, NULL);
+        }
+        if (displayManager->bindlessSetLayout != VK_NULL_HANDLE) {
+            vkDestroyDescriptorSetLayout(displayManager->device, displayManager->bindlessSetLayout, NULL);
         }
         vkDeviceWaitIdle(displayManager->device);
         vkDestroyDevice(displayManager->device, NULL);

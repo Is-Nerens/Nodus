@@ -1,4 +1,3 @@
-
 #include <core/nu_includes.h>
 
 // Export macro
@@ -151,17 +150,9 @@ static SDL_AppResult SDLCALL NU_Internal_Init(void **appstate, int argc, char *a
         DisplayManager_CreateWindow(&GUI.displayManager, rootNode, "", 100, 100);
     }
 
-    printf("loaded xml\n");
-
-    // Commit partial atlas builds to images
-    ImageResourceManager_CreateImageResourcesFromPartialAtlasBuilds(&GUI.imageResourceManager, &GUI.displayManager);
-
-    // Build image group descriptor sets
-    ImageResourceManager_BuildGroupDescriptorSets(&GUI.imageResourceManager, &GUI.displayManager);
-
     // Init render data arrays
     Array_Init(&GUI.borderRectsRenderData, sizeof(BorderRectRenderData), 2000);
-    Array_Init(&GUI.imageRenderGroups, sizeof(ImageRenderGroup), 16);
+    Array_Init(&GUI.imagesRenderData, sizeof(ImageRenderData), 1024);
     Array_Init(&GUI.perFontTextRenderData, sizeof(Array), 8);
     Array_Init(&GUI.perFontClippedTextRenderData, sizeof(Array), 8);
 
@@ -1333,7 +1324,7 @@ _EXPORT void NU_STYLE_DIR(int styleID, enum NuStyleDirValue value)
 {
     bool changed = false;
     StyleItem* item = Array_Get(&GUI.stylesheet.items, styleID);
-    if (value == NU_STYLE_DIR_VERTICAL) {
+    if (value == NU_STYLE_DIR_HORIZONTAL) {
         item->layoutFlags &= ~(LAYOUT_VERTICAL);
         item->propertyFlags |= PROPERTY_FLAG_LAYOUT_DIR;
         changed = true;
@@ -1938,6 +1929,92 @@ _EXPORT void NU_STYLE_FONT(int styleID, const char* name)
     GUI.reapplyStylesheet |= (Stylesheet_IsNotClassStyle(styleID) || item->referenceCount > 0);
 }
 
+_EXPORT void NU_STYLE_IMAGE_SOURCE(int styleID, const char* filepath)
+{
+    StyleItem* item = Array_Get(&GUI.stylesheet.items, styleID);
+    int imageHandle = ImageResourceManager_ImageHandleFromFilepath(&GUI.imageResourceManager, filepath);
+
+    // Decrement style reference count of previous style image (if there is one)
+    if (item->imageHandle != 0) {
+        ImageResourceManager_DecrementImageStyleReferenceCount(&GUI.imageResourceManager, item->imageHandle);
+    }
+    // Increment style reference count of image
+    ImageResourceManager_IncrementImageStyleReferenceCount(&GUI.imageResourceManager, imageHandle);
+
+    if (imageHandle == 0) imageHandle = ImageResourceManager_LoadImage(&GUI.imageResourceManager, &GUI.displayManager, filepath);
+    item->imageHandle = imageHandle;
+    item->propertyFlags |= PROPERTY_FLAG_IMAGE;
+    GUI.reapplyStylesheet |= (Stylesheet_IsNotClassStyle(styleID) || item->referenceCount > 0);
+}
+
+_EXPORT void NU_STYLE_WIDTH_IMAGE(int styleID)
+{
+
+}
+
+_EXPORT void NU_STYLE_HEIGHT_IMAGE(int styleID)
+{
+
+}
+
+_EXPORT void NU_STYLE_WIDTH_ASPECT(int styleID)
+{
+
+}
+
+_EXPORT void NU_STYLE_HEIGHT_ASPECT(int styleID)
+{
+
+}
+
+_EXPORT void NU_STYLE_IMAGE_REPEAT(int styleID, enum NuStyleImageRepeatValue value)
+{
+    bool changed = false;
+    StyleItem* item = Array_Get(&GUI.stylesheet.items, styleID);
+    switch(value) {
+        case NU_STYLE_IMAGE_REPEAT_NONE:
+            item->imageRepeat = IMAGE_REPEAT_NONE;
+            item->propertyFlags |= PROPERTY_FLAG_IMAGE_REPEAT;
+            changed = true;
+            break;
+        case NU_STYLE_IMAGE_REPEAT_HORIZONTAL:
+            item->imageRepeat = IMAGE_REPEAT_HORIZONTAL;
+            item->propertyFlags |= PROPERTY_FLAG_IMAGE_REPEAT;
+            changed = true;
+            break;
+        case NU_STYLE_IMAGE_REPEAT_VERTICAL:
+            item->imageRepeat = IMAGE_REPEAT_VERTICAL;
+            item->propertyFlags |= PROPERTY_FLAG_IMAGE_REPEAT;
+            changed = true;
+            break;
+        case NU_STYLE_IMAGE_REPEAT_BOTH:
+            item->imageRepeat = IMAGE_REPEAT_BOTH;
+            item->propertyFlags |= PROPERTY_FLAG_IMAGE_REPEAT;
+            changed = true;
+            break;
+    }
+    GUI.reapplyStylesheet |= changed && (Stylesheet_IsNotClassStyle(styleID) || item->referenceCount > 0);
+}
+
+_EXPORT void NU_STYLE_IMAGE_FILTER(int styleID, enum NuStyleImageFilterValue value)
+{
+    bool changed = false;
+    StyleItem* item = Array_Get(&GUI.stylesheet.items, styleID);
+    switch(value) {
+        case NU_STYLE_IMAGE_FILTER_LINEAR:
+            item->imageFilter = IMAGE_FILTER_LINEAR;
+            item->propertyFlags |= PROPERTY_FLAG_IMAGE_FILTER;
+            changed = true;
+            break;
+        case NU_STYLE_IMAGE_FILTER_NEAREST:
+            item->imageFilter = IMAGE_FILTER_NEAREST;
+            item->propertyFlags |= PROPERTY_FLAG_IMAGE_FILTER;
+            changed = true;
+            break;
+    }
+    GUI.reapplyStylesheet |= changed && (Stylesheet_IsNotClassStyle(styleID) || item->referenceCount > 0);
+}
+
 // --------------------------
 // --- Type Style Getters ---
 // --------------------------
@@ -2052,6 +2129,21 @@ _EXPORT void NU_LOAD_FONT(const char* name, int size, int weight, const char* fi
         LinearStringmap_Set(&GUI.stylesheet.fontNameIndexMap, name, &createFontIndex);
     }
 }
+
+_EXPORT bool NU_UNLOAD_IMAGE(const char* filepath)
+{
+    int imageHandle = ImageResourceManager_LoadImage(&GUI.imageResourceManager, &GUI.displayManager, filepath);
+    return ImageResourceManager_FreeImage(&GUI.imageResourceManager, &GUI.displayManager, imageHandle);
+}
+
+// _EXPORT int NU_LOAD_IMAGE(const char* filepath)
+// {
+//     int imageHandle = ImageResourceManager_ImageHandleFromFilepath(&GUI.imageResourceManager, filepath);
+//     if (imageHandle == 0) {
+//         imageHandle = ImageResourceManager_LoadImage(&GUI.imageResourceManager, &GUI.displayManager, filepath);
+//     }
+//     return imageHandle;
+// }
 
 _EXPORT void NU_BIND_EVENT(NuNode* node, NuEventType eventType, NU_EventCallback callback, void* args, int widgetID)
 {
@@ -2234,12 +2326,6 @@ _EXPORT void NU_CANVAS_DRAW_DASHED_LINE(
         );
         SetNodeWindowRepaint(ctx->node);
     }
-}
-
-_EXPORT void NU_CANVAS_SET_RENDER_TYPE(int contextId, CanvasRenderType renderType)
-{
-    NU_Canvas_Context* ctx = Container_Get(&GUI.canvasContexts, contextId);
-    if (ctx) ctx->desiredRenderType = renderType;
 }
 
 _EXPORT void NU_CANVAS_SET_FONT(int contextId, const char* fontName)

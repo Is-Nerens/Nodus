@@ -291,8 +291,6 @@ int NU_CreateImagePipeline(DisplayManager* displayManager, NuPipeline* pipeline,
     VkDevice device = displayManager->device;
     VkRenderPass renderPass = MSAA_4X ? displayManager->sharedRenderPassMSAA4X : displayManager->sharedRenderPass;
 
-    VkDescriptorSetLayout setLayout = VK_NULL_HANDLE;
-
     // ---- Shader modules ----
     VkShaderModuleCreateInfo smci = {0};
     smci.sType = VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO;
@@ -444,27 +442,7 @@ int NU_CreateImagePipeline(DisplayManager* displayManager, NuPipeline* pipeline,
     cb.attachmentCount = 1;
     cb.pAttachments    = &cba;
 
-    // ---- Descriptor set layout: set 0, binding 0 = sampler2D uTextures[8] ----
-    VkDescriptorSetLayoutBinding texBinding = {0};
-    texBinding.binding            = 0;
-    texBinding.descriptorType     = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
-    texBinding.descriptorCount    = 8;
-    texBinding.stageFlags         = VK_SHADER_STAGE_FRAGMENT_BIT;
-    texBinding.pImmutableSamplers = NULL;
-
-    VkDescriptorSetLayoutCreateInfo dslci = {0};
-    dslci.sType        = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO;
-    dslci.bindingCount = 1;
-    dslci.pBindings    = &texBinding;
-
-    if (vkCreateDescriptorSetLayout(device, &dslci, NULL, &setLayout) != VK_SUCCESS) {
-        vkDestroyShaderModule(device, vertModule, NULL);
-        vkDestroyShaderModule(device, fragModule, NULL);
-        ErrorSystem_AddError(&GUI.errorSystem, "<Vulkan Error> image descriptor set layout failed");
-        return 0;
-    }
-
-    // ---- Pipeline layout: 1 set + push constant (5 floats) ----
+    // ---- Pipeline layout: 1 set (bindless, owned by DisplayManager) + push constant (5 floats) ----
     VkPushConstantRange pcr = {0};
     pcr.stageFlags = VK_SHADER_STAGE_VERTEX_BIT;
     pcr.offset     = 0;
@@ -473,12 +451,11 @@ int NU_CreateImagePipeline(DisplayManager* displayManager, NuPipeline* pipeline,
     VkPipelineLayoutCreateInfo plci = {0};
     plci.sType                  = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO;
     plci.setLayoutCount         = 1;
-    plci.pSetLayouts            = &setLayout;
+    plci.pSetLayouts            = &displayManager->bindlessSetLayout;
     plci.pushConstantRangeCount = 1;
     plci.pPushConstantRanges    = &pcr;
 
     if (vkCreatePipelineLayout(device, &plci, NULL, &pipeline->layout) != VK_SUCCESS) {
-        vkDestroyDescriptorSetLayout(device, setLayout, NULL);
         vkDestroyShaderModule(device, vertModule, NULL);
         vkDestroyShaderModule(device, fragModule, NULL);
         ErrorSystem_AddError(&GUI.errorSystem, "<Vulkan Error> image pipeline layout failed");
@@ -505,7 +482,6 @@ int NU_CreateImagePipeline(DisplayManager* displayManager, NuPipeline* pipeline,
     if (vkCreateGraphicsPipelines(device, VK_NULL_HANDLE, 1, &gp, NULL, &pipeline->handle) != VK_SUCCESS) {
         vkDestroyPipelineLayout(device, pipeline->layout, NULL);
         pipeline->layout = VK_NULL_HANDLE;
-        vkDestroyDescriptorSetLayout(device, setLayout, NULL);
         vkDestroyShaderModule(device, vertModule, NULL);
         vkDestroyShaderModule(device, fragModule, NULL);
         ErrorSystem_AddError(&GUI.errorSystem, "<Vulkan Error> image graphics pipeline failed");
@@ -514,7 +490,6 @@ int NU_CreateImagePipeline(DisplayManager* displayManager, NuPipeline* pipeline,
 
     vkDestroyShaderModule(device, vertModule, NULL);
     vkDestroyShaderModule(device, fragModule, NULL);
-    vkDestroyDescriptorSetLayout(device, setLayout, NULL);
 
     return 1;
 }

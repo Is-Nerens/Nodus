@@ -47,7 +47,7 @@ struct NU_GUI
     Array borderRectsRenderData;
     Array perFontTextRenderData; // Array of <Array of <GlyphRenderData>>
     Array perFontClippedTextRenderData; // Array of <Array of <ClippedGlyphRenderData>>
-    Array imageRenderGroups; // Array of <NuImageRenderGroup>
+    Array imagesRenderData;
 
     // Node tracking state
     Node* hovered_node;

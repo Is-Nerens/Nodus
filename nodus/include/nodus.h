@@ -66,12 +66,6 @@ typedef struct NuBaseReadonly
     uint8_t borderR, borderG, borderB;
 } NuBaseReadonly;
 
-typedef struct NuNodelist
-{
-    size_t size;
-    NuNode** nodes;
-} NuNodelist;
-
 typedef struct NuColor
 {
     uint8_t r, g, b, a;
@@ -461,17 +455,20 @@ _IMPORT float NU_GAMEPAD_R_TRIGGER(uint8_t gamepadID);
 // -----------------------
 // --- Style Functions ---
 // -----------------------
+
+// Special Functions
 _IMPORT void NU_SET_CLASS(NuNode* node, const char* class);
 _IMPORT void NU_REMOVE_CLASS(NuNode* node);
-
 _IMPORT void NU_LOAD_FONT(const char* name, int size, int weight, const char* filepathTTF);
 _IMPORT bool NU_UNLOAD_IMAGE(const char* filepath);
 
+// Class Style Getter / Creators
 _IMPORT int NU_CLASS_STYLE(const char* class);
 _IMPORT int NU_CLASS_HOVER_STYLE(int classStyleID);
 _IMPORT int NU_CLASS_PRESS_STYLE(int classStyleID);
 _IMPORT int NU_CLASS_FOCUS_STYLE(int classStyleID);
 
+// Node Type Style Getters
 _IMPORT int NU_DEFAULT_STYLE();
 _IMPORT int NU_WINDOW_TYPE_STYLE();
 _IMPORT int NU_WINDOW_TYPE_HOVER_STYLE();
@@ -505,6 +502,7 @@ _IMPORT int NU_FRAME_TYPE_STYLE();
 _IMPORT int NU_FRAME_TYPE_HOVER_STYLE();
 _IMPORT int NU_FRAME_TYPE_PRESS_STYLE();
 
+// Style Modification Functions
 _IMPORT void NU_STYLE_DIR(int styleID, enum NuStyleDirValue value);
 _IMPORT void NU_STYLE_GROW(int styleID, enum NuStyleGrowValue value);
 _IMPORT void NU_STYLE_OVERFLOW_VERTICAL(int styleID, enum NuStyleOverflowVerticalValue value);
@@ -561,9 +559,6 @@ _IMPORT void NU_STYLE_WIDTH_ASPECT(int styleID);
 _IMPORT void NU_STYLE_HEIGHT_ASPECT(int styleID);
 _IMPORT void NU_STYLE_IMAGE_REPEAT(int styleID, enum NuStyleImageRepeatValue value);
 _IMPORT void NU_STYLE_IMAGE_FILTER(int styleID, enum NuStyleImageFilterValue value);
-// Stable base node member variable read access
-_IMPORT const NuBaseReadonly* NU_BASE_GET(const NuNode* node);
-
 
 // --------------------------------
 // --- Node Retrieval Functions ---
@@ -571,14 +566,8 @@ _IMPORT const NuBaseReadonly* NU_BASE_GET(const NuNode* node);
 _IMPORT NuWindow* NU_ROOT_NODE();
 _IMPORT NuNode* NU_HOVERED_NODE();
 _IMPORT NuNode* NU_NODE_WITH_ID(const char* id);
-_IMPORT NuNodelist NU_NODES_WITH_CLASS(const char* const class);
-_IMPORT NuNodelist NU_NODES_WITH_TYPE(uint8_t type);
-_IMPORT NuNodelist NU_DESCENDENTS_WITH_CLASS(const NuNode* node, const char* const class);
-_IMPORT NuNodelist NU_DESCENDENTS_WITH_TYPE(const NuNode* node, uint8_t type);
 _IMPORT NuNode* NU_FIRST_DESCENDENT_WITH_CLASS(const NuNode* node, const char* class);
 _IMPORT NuNode* NU_FIRST_DESCENDENT_WITH_TYPE(const NuNode* node, uint8_t type);
-_IMPORT NuNodelist NU_CHILDREN(const NuNode* node);
-_IMPORT void NU_NODELIST_FREE(NuNodelist* nodelist);
 
 // --------------------------------
 // --- Node Traversal Functions ---
@@ -688,51 +677,120 @@ _IMPORT bool NU_IS_SHOWN(const NuNode* node);
 // ------------------------------
 _IMPORT void NU_BIND_EVENT(NuNode* node, NuEventType event, NuEventCallback callback, void* args, int widgetID);
 _IMPORT void NU_UNBIND_EVENT(NuNode* node, NuEventType eventType);
-
 _IMPORT void NU_GET_SCREEN_DIMENSIONS(const NuNode* node, int* screenWidthOut, int* screenHeightOut);
-
-_IMPORT void NU_SET_PREFERRED_WIDTH(NuNode* node, uint16_t preferredWidth);
-_IMPORT void NU_SET_PREFERRED_HEIGHT(NuNode* node, uint16_t preferredHeight);
-_IMPORT void NU_SET_MIN_WIDTH(NuNode* node, uint16_t minWidth);
-_IMPORT void NU_SET_MAX_WIDTH(NuNode* node, uint16_t maxWidth);
-_IMPORT void NU_SET_MIN_HEIGHT(NuNode* node, uint16_t minHeight);
-_IMPORT void NU_SET_MAX_HEIGHT(NuNode* node, uint16_t maxHeight);
-_IMPORT void NU_SET_LEFT(NuNode* node, int16_t left);
-_IMPORT void NU_SET_RIGHT(NuNode* node, int16_t right);
-_IMPORT void NU_SET_TOP(NuNode* node, int16_t top);
-_IMPORT void NU_SET_BOTTOM(NuNode* node, int16_t bottom);
-_IMPORT void NU_SET_GAP(NuNode* node, uint8_t gap);
-_IMPORT void NU_SET_PAD_TOP(NuNode* node, uint8_t padTop);
-_IMPORT void NU_SET_PAD_BOTTOM(NuNode* node, uint8_t padBottom);
-_IMPORT void NU_SET_PAD_LEFT(NuNode* node, uint8_t padLeft);
-_IMPORT void NU_SET_PAD_RIGHT(NuNode* node, uint8_t padRight);
-_IMPORT void NU_SET_BORDER_TOP(NuNode* node, uint8_t borderTop);
-_IMPORT void NU_SET_BORDER_BOTTOM(NuNode* node, uint8_t borderBottom);
-_IMPORT void NU_SET_BORDER_LEFT(NuNode* node, uint8_t borderLeft);
-_IMPORT void NU_SET_BORDER_RIGHT(NuNode* node, uint8_t borderRight);
-_IMPORT void NU_SET_BORDER_RADIUS_TL(NuNode* node, uint8_t borderRadiusTl);
-_IMPORT void NU_SET_BORDER_RADIUS_TR(NuNode* node, uint8_t borderRadiusTr);
-_IMPORT void NU_SET_BORDER_RADIUS_BL(NuNode* node, uint8_t borderRadiusBl);
-_IMPORT void NU_SET_BORDER_RADIUS_BR(NuNode* node, uint8_t borderRadiusBr);
-_IMPORT void NU_SET_BACKGROUND_COLOR(NuNode* node, NuColor color);
-_IMPORT void NU_SET_BORDER_COLOR(NuNode* node, NuColor color);
-_IMPORT void NU_SET_TEXT_COLOR(NuNode* node, NuColor color);
-
-_IMPORT int NU_DOES_DESCEND(const NuNode* node, const NuNode* ancestor);
-_IMPORT void NU_SHOW(NuNode* node);
-_IMPORT void NU_HIDE(NuNode* node);
-_IMPORT void NU_OVERRIDE_GROW_VERTICAL(NuNode* node);
-_IMPORT void NU_OVERRIDE_GROW_HORIZONTAL(NuNode* node);
-_IMPORT void NU_OVERRIDE_GROW_BOTH(NuNode* node);
-_IMPORT void NU_OVERRIDE_GROW_NONE(NuNode* node);
-_IMPORT void NU_OVERRIDE_GROW_IGNORE_STYLESHEET(NuNode* node);
-_IMPORT void NU_OVERRIDE_GROW_ENABLE_STYLESHEET(NuNode* node);
-_IMPORT void NU_BACKGROUND_VISIBILITY_SHOWN(NuNode* node);
-_IMPORT void NU_BACKGROUND_VISIBILITY_HIDDEN(NuNode* node);
-_IMPORT void NU_BACKGROUND_VISIBILITY_IGNORE_STYLESHEET(NuNode* node);
-_IMPORT void NU_BACKGROUND_VISIBILITY_ENABLE_STYLESHEET(NuNode* node);
+_IMPORT bool NU_DOES_DESCEND(const NuNode* node, const NuNode* ancestor);
 _IMPORT void NU_SHIFT_NODE_IN_PARENT(NuNode* node, int index);
 _IMPORT void NU_REPARENT_NODE(NuNode* node, NuNode* newParent);
+_IMPORT const NuBaseReadonly* NU_BASE_GET(const NuNode* node);
+
+// Node Style Override Functions
+_IMPORT void NU_SET_DIR(NuNode* node, enum NuStyleDirValue value);
+_IMPORT void NU_SET_GROW(NuNode* node, enum NuStyleGrowValue value);
+_IMPORT void NU_SET_OVERFLOW_VERTICAL(NuNode* node, enum NuStyleOverflowVerticalValue value);
+_IMPORT void NU_SET_OVERFLOW_HORIZONTAL(NuNode* node, enum NuStyleOverflowHorizontalValue value);
+_IMPORT void NU_SET_POSITION(NuNode* node, enum NuStylePositionValue value);
+_IMPORT void NU_SET_HIDE(NuNode* node, bool value);
+_IMPORT void NU_SET_IGNORE_MOUSE(NuNode* node, bool value);
+_IMPORT void NU_SET_GAP(NuNode* node, uint8_t value);
+_IMPORT void NU_SET_WIDTH(NuNode* node, uint16_t value);
+_IMPORT void NU_SET_MIN_WIDTH(NuNode* node, uint16_t value);
+_IMPORT void NU_SET_MAX_WIDTH(NuNode* node, uint16_t value);
+_IMPORT void NU_SET_HEIGHT(NuNode* node, uint16_t value);
+_IMPORT void NU_SET_MIN_HEIGHT(NuNode* node, uint16_t value);
+_IMPORT void NU_SET_MAX_HEIGHT(NuNode* node, uint16_t value);
+_IMPORT void NU_SET_ALIGN_HORIZONTAL(NuNode* node, enum NuStyleAlignValue value);
+_IMPORT void NU_SET_ALIGN_VERTICAL(NuNode* node, enum NuStyleAlignValue value);
+_IMPORT void NU_SET_TEXT_ALIGN_VERTICAL(NuNode* node, enum NuStyleAlignValue value);
+_IMPORT void NU_SET_TEXT_ALIGN_HORIZONTAL(NuNode* node, enum NuStyleAlignValue value);
+_IMPORT void NU_SET_TOP(NuNode* node, uint16_t value);
+_IMPORT void NU_SET_BOTTOM(NuNode* node, uint16_t value);
+_IMPORT void NU_SET_LEFT(NuNode* node, uint16_t value);
+_IMPORT void NU_SET_RIGHT(NuNode* node, uint16_t value);
+_IMPORT void NU_SET_BACKGROUND(NuNode* node, NuColor color);
+_IMPORT void NU_SET_BACKGROUND_NONE(NuNode* node);
+_IMPORT void NU_SET_BORDER_COLOR(NuNode* node, NuColor color);
+_IMPORT void NU_SET_TEXT_COLOR(NuNode* node, NuColor color);
+_IMPORT void NU_SET_BORDER(NuNode* node, uint8_t value);
+_IMPORT void NU_SET_BORDER_HAIRLINE(NuNode* node);
+_IMPORT void NU_SET_BORDER_TOP(NuNode* node, uint8_t value);
+_IMPORT void NU_SET_BORDER_TOP_HAIRLINE(NuNode* node);
+_IMPORT void NU_SET_BORDER_BOTTOM(NuNode* node, uint8_t value);
+_IMPORT void NU_SET_BORDER_BOTTOM_HAIRLINE(NuNode* node);
+_IMPORT void NU_SET_BORDER_LEFT(NuNode* node, uint8_t value);
+_IMPORT void NU_SET_BORDER_LEFT_HAIRLINE(NuNode* node);
+_IMPORT void NU_SET_BORDER_RIGHT(NuNode* node, uint8_t value);
+_IMPORT void NU_SET_BORDER_RIGHT_HAIRLINE(NuNode* node);
+_IMPORT void NU_SET_BORDER_RADIUS(NuNode* node, uint8_t value);
+_IMPORT void NU_SET_BORDER_RADIUS_TOP_LEFT(NuNode* node, uint8_t value);
+_IMPORT void NU_SET_BORDER_RADIUS_TOP_RIGHT(NuNode* node, uint8_t value);
+_IMPORT void NU_SET_BORDER_RADIUS_BOTTOM_LEFT(NuNode* node, uint8_t value);
+_IMPORT void NU_SET_BORDER_RADIUS_BOTTOM_RIGHT(NuNode* node, uint8_t value);
+_IMPORT void NU_SET_PADDING(NuNode* node, uint8_t value);
+_IMPORT void NU_SET_PADDING_TOP(NuNode* node, uint8_t value);
+_IMPORT void NU_SET_PADDING_BOTTOM(NuNode* node, uint8_t value);
+_IMPORT void NU_SET_PADDING_LEFT(NuNode* node, uint8_t value);
+_IMPORT void NU_SET_PADDING_RIGHT(NuNode* node, uint8_t value);
+_IMPORT void NU_SET_FONT(NuNode* node, const char* name);
+_IMPORT void NU_SET_BOX_SHADOW(NuNode* node, int8_t offsetX, int8_t offsetY, uint8_t blur, int8_t spread, NuColor color);
+_IMPORT void NU_SET_BOX_SHADOW_NONE(NuNode* node);
+_IMPORT void NU_SET_IMAGE_SOURCE(NuImage* imageNode, const char* filepath);
+_IMPORT void NU_SET_WIDTH_IMAGE(NuImage* imageNode);
+_IMPORT void NU_SET_HEIGHT_IMAGE(NuImage* imageNode);
+_IMPORT void NU_SET_WIDTH_ASPECT(NuImage* imageNode);
+_IMPORT void NU_SET_HEIGHT_ASPECT(NuImage* imageNode);
+_IMPORT void NU_SET_IMAGE_REPEAT(NuImage* imageNode, enum NuStyleImageRepeatValue value);
+_IMPORT void NU_SET_IMAGE_FILTER(NuImage* imageNode, enum NuStyleImageFilterValue value);
+
+// Node Style Remove Override Functions
+_IMPORT void NU_INHERIT_DIR(NuNode* node);
+_IMPORT void NU_INHERIT_GROW(NuNode* node);
+_IMPORT void NU_INHERIT_OVERFLOW_VERTICAL(NuNode* node);
+_IMPORT void NU_INHERIT_OVERFLOW_HORIZONTAL(NuNode* node);
+_IMPORT void NU_INHERIT_POSITION(NuNode* node);
+_IMPORT void NU_INHERIT_HIDE(NuNode* node);
+_IMPORT void NU_INHERIT_IGNORE_MOUSE(NuNode* node);
+_IMPORT void NU_INHERIT_GAP(NuNode* node);
+_IMPORT void NU_INHERIT_WIDTH(NuNode* node);
+_IMPORT void NU_INHERIT_MIN_WIDTH(NuNode* node);
+_IMPORT void NU_INHERIT_MAX_WIDTH(NuNode* node);
+_IMPORT void NU_INHERIT_HEIGHT(NuNode* node);
+_IMPORT void NU_INHERIT_MIN_HEIGHT(NuNode* node);
+_IMPORT void NU_INHERIT_MAX_HEIGHT(NuNode* node);
+_IMPORT void NU_INHERIT_ALIGH_HORIZONTAL(NuNode* node);
+_IMPORT void NU_INHERIT_ALIGN_VERTICAL(NuNode* node);
+_IMPORT void NU_INHERIT_TEXT_ALIGN_HORIZONTAL(NuNode* node);
+_IMPORT void NU_INHERIT_TEXT_ALIGN_VERTICAL(NuNode* node);
+_IMPORT void NU_INHERIT_TOP(NuNode* node);
+_IMPORT void NU_INHERIT_BOTTOM(NuNode* node);
+_IMPORT void NU_INHERIT_LEFT(NuNode* node);
+_IMPORT void NU_INHERIT_RIGHT(NuNode* node);
+_IMPORT void NU_INHERIT_BACKGROUND(NuNode* node);
+_IMPORT void NU_INHERIT_BORDER_COLOR(NuNode* node);
+_IMPORT void NU_INHEIRT_TEXT_COLOR(NuNode* node);
+_IMPORT void NU_INHERIT_BORDER(NuNode* node);
+_IMPORT void NU_INHERIT_BORDER_TOP(NuNode* node);
+_IMPORT void NU_INHERIT_BORDER_BOTTOM(NuNode* node);
+_IMPORT void NU_INHERIT_BORDER_LEFT(NuNode* node);
+_IMPORT void NU_INHERIT_BORDER_RIGHT(NuNode* node);
+_IMPORT void NU_INHERIT_BORDER_RADIUS(NuNode* node);
+_IMPORT void NU_INHERIT_BORDER_RADIUS_TOP_LEFT(NuNode* node);
+_IMPORT void NU_INHERIT_BORDER_RADIUS_TOP_RIGHT(NuNode* node);
+_IMPORT void NU_INHERIT_BORDER_RADIUS_BOTTOM_LEFT(NuNode* node);
+_IMPORT void NU_INHERIT_BORDER_RADIUS_BOTTOM_RIGHT(NuNode* node);
+_IMPORT void NU_INHERIT_PADDING(NuNode* node);
+_IMPORT void NU_INHERIT_PADDING_TOP(NuNode* node);
+_IMPORT void NU_INHERIT_PADDING_BOTTOM(NuNode* node);
+_IMPORT void NU_INHERIT_PADDING_LEFT(NuNode* node);
+_IMPORT void NU_INHERIT_PADDING_RIGHT(NuNode* node);
+_IMPORT void NU_INHERIT_FONT(NuNode* node);
+_IMPORT void NU_INHERIT_BOX_SHADOW(NuNode* node);
+_IMPORT void NU_INHERIT_IMAGE_SOURCE(NuImage* imageNode);
+_IMPORT void NU_INHERIT_WIDTH_IMAGE(NuImage* imageNode);
+_IMPORT void NU_INHERIT_HEIGHT_IMAGE(NuImage* imageNode);
+_IMPORT void NU_INHERIT_WIDTH_ASPECT(NuImage* imageNode);
+_IMPORT void NU_INHERIT_HEIGHT_ASPECT(NuImage* imageNode);
+_IMPORT void NU_INHERIT_IMAGE_REPEAT(NuImage* imageNode);
+_IMPORT void NU_INHERIT_IMAGE_FILTER(NuImage* imageNode);
 
 // ------------------------------------
 // --- Node Type Specific Functions ---

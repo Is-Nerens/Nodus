@@ -56,7 +56,6 @@ typedef void (*NU_Callback)(void* args);
 #include <graphics/rendering/nu_renderer_structures.h>
 #include <graphics/rendering/nu_pipeline_struct.h>
 #include <graphics/text/nu_text.h>
-#include <tree/nu_nodelist.h>
 #include <display/nu_display_structs.h>
 #include <templates/stylesheet/nu_stylesheet_structs.h>
 #include <graphics/image/nu_image_structs.h>

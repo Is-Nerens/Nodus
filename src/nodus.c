@@ -503,30 +503,9 @@ _EXPORT void NU_SET_CURSOR_NESW_RESIZE(void)
 }
 
 
-// ---------------------
-// --- DOM functions ---
-// ---------------------
-_EXPORT NuNode* NU_PARENT(const NuNode* node)
-{
-    Node* nodeP = (Node*)(node);
-    if (nodeP->parent) return NULL;
-    return (NuNode*)(nodeP->parent);
-}
-
-_EXPORT NuNode* NU_CHILD(const NuNode* node, uint32 childIndex)
-{
-    Node* nodeP = (Node*)(node);
-    if (nodeP == NULL || childIndex >= nodeP->childCount) return NULL;
-    Node* child = nodeP->firstChild;
-    uint32 i = 0;
-    while(child) {
-        if (i == childIndex) return (NuNode*)(child);
-        i++;
-        child = child->nextSibling;
-    }
-    return NULL;
-}
-
+// -------------------------------
+// --- Node Creation Functions ---
+// -------------------------------
 _EXPORT uint8 NU_TYPE(const NuNode* node)
 {
     Node* nodeP = (Node*)(node);
@@ -664,6 +643,55 @@ _EXPORT void NU_DELETE_NODE(NuNode* node)
     TreeDeleteNode(&GUI.tree, nodeP, NU_DissociateNode);
 }
 
+// ------------------------------
+// --- Generic Node Functions ---
+// ------------------------------
+_EXPORT void NU_BIND_EVENT(NuNode* node, NuEventType eventType, NU_EventCallback callback, void* args, int widgetID)
+{
+    EventSystem_BindEvent((Node*)(node), args, callback, eventType, widgetID);
+}
+
+_EXPORT void NU_UNBIND_EVENT(NuNode* node, NuEventType eventType)
+{
+    EventSystem_UnbindEvent((Node*)(node), eventType);
+}
+
+_EXPORT NuNode* NU_PARENT(const NuNode* node)
+{
+    Node* nodeP = (Node*)(node);
+    if (nodeP->parent) return NULL;
+    return (NuNode*)(nodeP->parent);
+}
+
+_EXPORT NuNode* NU_CHILD(const NuNode* node, uint32 childIndex)
+{
+    Node* nodeP = (Node*)(node);
+    if (nodeP == NULL || childIndex >= nodeP->childCount) return NULL;
+    Node* child = nodeP->firstChild;
+    uint32 i = 0;
+    while(child) {
+        if (i == childIndex) return (NuNode*)(child);
+        i++;
+        child = child->nextSibling;
+    }
+    return NULL;
+}
+
+_EXPORT void NU_SHIFT_NODE_IN_PARENT(NuNode* node, int index)
+{
+    Node* nodeP = (Node*)(node);
+    TreeShiftNodeInParent(&GUI.tree, nodeP, index);
+    // work out the repaint
+}
+
+_EXPORT void NU_REPARENT_NODE(NuNode* node, Node* newParent)
+{
+    Node* nodeP = (Node*)(node);
+    Node* newParentP = (Node*)(newParent);
+    TreeReparentNode(&GUI.tree, nodeP, newParentP);
+    // work out the repaint
+}
+
 _EXPORT const NodePublicBase* NU_BASE_GET(NuNode* node)
 {
     Node* nodeP = (Node*)node;
@@ -678,189 +706,339 @@ _EXPORT void NU_SET_PREFERRED_WIDTH(NuNode* node, uint16_t preferredWidth)
     SetNodeWindowRepaint(nodeP);
 }
 
-_EXPORT void NU_SET_PREFERRED_HEIGHT(NuNode* node, uint16_t preferredHeight)
+// -------------------------------------
+// --- Node Style Override Functions ---
+// -------------------------------------
+_EXPORT void NU_SET_DIR(NuNode* node, enum NuStyleDirValue value)
 {
     Node* nodeP = (Node*)node;
-    nodeP->base.preferredHeight = preferredHeight;
-    nodeP->overrideStyleFlags |= PROPERTY_FLAG_PREFERRED_HEIGHT;
+    if (value == NU_STYLE_DIR_HORIZONTAL) {
+        nodeP->layoutFlags &= ~(LAYOUT_VERTICAL);
+        nodeP->overrideStyleFlags |= PROPERTY_FLAG_LAYOUT_DIR;
+    }
+    else {
+        nodeP->layoutFlags |= LAYOUT_VERTICAL;
+        nodeP->overrideStyleFlags |= PROPERTY_FLAG_LAYOUT_DIR;
+    }
     SetNodeWindowRepaint(nodeP);
 }
 
-_EXPORT void NU_SET_MIN_WIDTH(NuNode* node, uint16_t minWidth)
+_EXPORT void NU_SET_GROW(NuNode* node, enum NuStyleGrowValue value)
 {
     Node* nodeP = (Node*)node;
-    nodeP->base.minWidth = minWidth;
-    nodeP->overrideStyleFlags |= PROPERTY_FLAG_MIN_WIDTH;
+    switch(value) {
+        case NU_STYLE_GROW_VERTICAL:
+            nodeP->layoutFlags |= (GROW_VERTICAL);
+            nodeP->layoutFlags &= ~(GROW_HORIZONTAL);
+            nodeP->overrideStyleFlags |= PROPERTY_FLAG_GROW;
+            break;
+        case NU_STYLE_GROW_HORIZONTAL:
+            nodeP->layoutFlags |= (GROW_HORIZONTAL);
+            nodeP->layoutFlags &= ~(GROW_VERTICAL);
+            nodeP->overrideStyleFlags |= PROPERTY_FLAG_GROW;
+            break;
+        case NU_STYLE_GROW_BOTH:
+            nodeP->layoutFlags |= (GROW_HORIZONTAL | GROW_VERTICAL);
+            nodeP->overrideStyleFlags |= PROPERTY_FLAG_GROW;
+            break;
+        case NU_STYLE_GROW_NONE:
+            nodeP->layoutFlags &= ~(GROW_HORIZONTAL | GROW_VERTICAL);
+            nodeP->overrideStyleFlags |= PROPERTY_FLAG_GROW;
+            break;
+    }
     SetNodeWindowRepaint(nodeP);
 }
 
-_EXPORT void NU_SET_MAX_WIDTH(NuNode* node, uint16_t maxWidth)
+_EXPORT void NU_SET_OVERFLOW_VERTICAL(NuNode* node, enum NuStyleOverflowVerticalValue value)
 {
     Node* nodeP = (Node*)node;
-    nodeP->base.maxWidth = maxWidth;
-    nodeP->overrideStyleFlags |= PROPERTY_FLAG_MAX_WIDTH;
+    switch(value) {
+        case NU_STYLE_OVERFLOW_VERTICAL_SCROLL:
+            nodeP->layoutFlags |= OVERFLOW_VERTICAL_SCROLL;
+            nodeP->layoutFlags &= ~(OVERFLOW_VERTICAL_SCROLL_OVERLAY | OVERFLOW_VERTICAL_HIDDEN);
+            nodeP->overrideStyleFlags |= PROPERTY_FLAG_VERTICAL_SCROLL;
+            break;
+        case NU_STYLE_OVERFLOW_VERTICAL_SCROLL_OVERLAY:
+            nodeP->layoutFlags |= OVERFLOW_VERTICAL_SCROLL_OVERLAY;
+            nodeP->layoutFlags &= ~(OVERFLOW_VERTICAL_SCROLL | OVERFLOW_VERTICAL_HIDDEN);
+            nodeP->overrideStyleFlags |= PROPERTY_FLAG_VERTICAL_SCROLL;
+            break;
+        case NU_STYLE_OVERFLOW_VERTICAL_HIDDEN:
+            nodeP->layoutFlags |= OVERFLOW_VERTICAL_HIDDEN;
+            nodeP->layoutFlags &= ~(OVERFLOW_VERTICAL_SCROLL | OVERFLOW_VERTICAL_SCROLL_OVERLAY);
+            nodeP->overrideStyleFlags |= PROPERTY_FLAG_VERTICAL_SCROLL;
+            break;
+        case NU_STYLE_OVERFLOW_VERTICAL_VISIBLE:
+            nodeP->layoutFlags &= ~(OVERFLOW_VERTICAL_SCROLL | OVERFLOW_VERTICAL_SCROLL_OVERLAY | OVERFLOW_VERTICAL_HIDDEN);
+            nodeP->overrideStyleFlags |= PROPERTY_FLAG_VERTICAL_SCROLL;
+            break;
+    }
     SetNodeWindowRepaint(nodeP);
 }
 
-_EXPORT void NU_SET_MIN_HEIGHT(NuNode* node, uint16_t minHeight)
+_EXPORT void NU_SET_OVERFLOW_HORIZONTAL(NuNode* node, enum NuStyleOverflowHorizontalValue value)
 {
     Node* nodeP = (Node*)node;
-    nodeP->base.minHeight = minHeight;
-    nodeP->overrideStyleFlags |= PROPERTY_FLAG_MIN_HEIGHT;
+    switch(value) {
+        case NU_STYLE_OVERFLOW_HORIZONTAL_SCROLL:
+            nodeP->layoutFlags |= OVERFLOW_HORIZONTAL_SCROLL;
+            nodeP->layoutFlags &= ~(OVERFLOW_HORIZONTAL_SCROLL_OVERLAY | OVERFLOW_HORIZONTAL_HIDDEN);
+            nodeP->overrideStyleFlags |= PROPERTY_FLAG_HORIZONTAL_SCROLL;
+            break;
+        case NU_STYLE_OVERFLOW_HORIZONTAL_SCROLL_OVERLAY:
+            nodeP->layoutFlags |= OVERFLOW_HORIZONTAL_SCROLL_OVERLAY;
+            nodeP->layoutFlags &= ~(OVERFLOW_HORIZONTAL_SCROLL | OVERFLOW_HORIZONTAL_HIDDEN);
+            nodeP->overrideStyleFlags |= PROPERTY_FLAG_HORIZONTAL_SCROLL;
+            break;
+        case NU_STYLE_OVERFLOW_HORIZONTAL_HIDDEN:
+            nodeP->layoutFlags |= OVERFLOW_HORIZONTAL_HIDDEN;
+            nodeP->layoutFlags &= ~(OVERFLOW_HORIZONTAL_SCROLL | OVERFLOW_HORIZONTAL_SCROLL_OVERLAY);
+            nodeP->overrideStyleFlags |= PROPERTY_FLAG_HORIZONTAL_SCROLL;
+            break;
+        case NU_STYLE_OVERFLOW_HORIZONTAL_VISIBLE:
+            nodeP->layoutFlags &= ~(OVERFLOW_HORIZONTAL_SCROLL | OVERFLOW_HORIZONTAL_SCROLL_OVERLAY | OVERFLOW_HORIZONTAL_HIDDEN);
+            nodeP->overrideStyleFlags |= PROPERTY_FLAG_HORIZONTAL_SCROLL;
+            break;
+    }
     SetNodeWindowRepaint(nodeP);
 }
 
-_EXPORT void NU_SET_MAX_HEIGHT(NuNode* node, uint16_t maxHeight)
+_EXPORT void NU_SET_POSITION(NuNode* node, enum NuStylePositionValue value)
 {
     Node* nodeP = (Node*)node;
-    nodeP->base.maxHeight = maxHeight;
-    nodeP->overrideStyleFlags |= PROPERTY_FLAG_MAX_HEIGHT;
+    switch(value) {
+        case NU_STYLE_POSITION_RELATIVE:
+            nodeP->layoutFlags &= ~(POSITION_ABSOLUTE);
+            nodeP->overrideStyleFlags |= PROPERTY_FLAG_POSITION_ABSOLUTE;
+            break;
+        case NU_STYLE_POSITION_ABSOLUTE:
+            nodeP->layoutFlags |= POSITION_ABSOLUTE;
+            nodeP->overrideStyleFlags |= PROPERTY_FLAG_POSITION_ABSOLUTE;
+            break;
+    }
     SetNodeWindowRepaint(nodeP);
 }
 
-_EXPORT void NU_SET_LEFT(NuNode* node, uint16_t left)
+_EXPORT void NU_SET_HIDE(NuNode* node, bool value)
 {
     Node* nodeP = (Node*)node;
-    nodeP->base.left = left;
-    nodeP->overrideStyleFlags |= PROPERTY_FLAG_LEFT;
+    if (value) {
+        nodeP->layoutFlags |= HIDDEN;
+        nodeP->overrideStyleFlags |= PROPERTY_FLAG_HIDDEN;
+    }
+    else {
+        nodeP->layoutFlags &= ~(HIDDEN);
+        nodeP->overrideStyleFlags |= PROPERTY_FLAG_HIDDEN;
+    }
     SetNodeWindowRepaint(nodeP);
 }
 
-_EXPORT void NU_SET_RIGHT(NuNode* node, uint16_t right)
+_EXPORT void NU_SET_IGNORE_MOUSE(NuNode* node, bool value)
 {
     Node* nodeP = (Node*)node;
-    nodeP->base.right = right;
-    nodeP->overrideStyleFlags |= PROPERTY_FLAG_RIGHT;
+    if (value) {
+        nodeP->layoutFlags |= IGNORE_MOUSE;
+        nodeP->overrideStyleFlags |= PROPERTY_FLAG_IGNORE_MOUSE;
+    }
+    else {
+        nodeP->layoutFlags &= ~(IGNORE_MOUSE);
+        nodeP->overrideStyleFlags |= PROPERTY_FLAG_IGNORE_MOUSE;
+    }
     SetNodeWindowRepaint(nodeP);
 }
 
-_EXPORT void NU_SET_TOP(NuNode* node, uint16_t top)
+_EXPORT void NU_SET_GAP(NuNode* node, uint8 value)
 {
     Node* nodeP = (Node*)node;
-    nodeP->base.top = top;
-    nodeP->overrideStyleFlags |= PROPERTY_FLAG_TOP;
-    SetNodeWindowRepaint(nodeP);
-}
-
-_EXPORT void NU_SET_BOTTOM(NuNode* node, uint16_t bottom)
-{
-    Node* nodeP = (Node*)node;
-    nodeP->base.bottom = bottom;
-    nodeP->overrideStyleFlags |= PROPERTY_FLAG_BOTTOM;
-    SetNodeWindowRepaint(nodeP);
-}
-
-_EXPORT void NU_SET_GAP(NuNode* node, uint8_t gap)
-{
-    Node* nodeP = (Node*)node;
-    nodeP->base.gap = gap;
+    nodeP->base.gap = value;
     nodeP->overrideStyleFlags |= PROPERTY_FLAG_GAP;
     SetNodeWindowRepaint(nodeP);
 }
 
-_EXPORT void NU_SET_PAD_TOP(NuNode* node, uint8_t padTop)
+_EXPORT void NU_SET_WIDTH(NuNode* node, uint16 value)
 {
     Node* nodeP = (Node*)node;
-    nodeP->base.padTop = padTop;
-    nodeP->overrideStyleFlags |= PROPERTY_FLAG_PAD_TOP;
+    nodeP->base.preferredWidth = value;
+    nodeP->overrideStyleFlags |= PROPERTY_FLAG_PREFERRED_WIDTH;
     SetNodeWindowRepaint(nodeP);
 }
 
-_EXPORT void NU_SET_PAD_BOTTOM(NuNode* node, uint8_t padBottom)
+_EXPORT void NU_SET_MIN_WIDTH(NuNode* node, uint16 value)
 {
     Node* nodeP = (Node*)node;
-    nodeP->base.padBottom = padBottom;
-    nodeP->overrideStyleFlags |= PROPERTY_FLAG_PAD_BOTTOM;
+    nodeP->base.minWidth = value;
+    nodeP->overrideStyleFlags |= PROPERTY_FLAG_MIN_WIDTH;
     SetNodeWindowRepaint(nodeP);
 }
 
-_EXPORT void NU_SET_PAD_LEFT(NuNode* node, uint8_t padLeft)
+_EXPORT void NU_SET_MAX_WIDTH(NuNode* node, uint16 value)
 {
     Node* nodeP = (Node*)node;
-    nodeP->base.padLeft = padLeft;
-    nodeP->overrideStyleFlags |= PROPERTY_FLAG_PAD_LEFT;
+    nodeP->base.maxWidth = value;
+    nodeP->overrideStyleFlags |= PROPERTY_FLAG_MAX_WIDTH;
     SetNodeWindowRepaint(nodeP);
 }
 
-_EXPORT void NU_SET_PAD_RIGHT(NuNode* node, uint8_t padRight)
+_EXPORT void NU_SET_HEIGHT(NuNode* node, uint16 value)
 {
     Node* nodeP = (Node*)node;
-    nodeP->base.padRight = padRight;
-    nodeP->overrideStyleFlags |= PROPERTY_FLAG_PAD_RIGHT;
+    nodeP->base.preferredHeight = value;
+    nodeP->overrideStyleFlags |= PROPERTY_FLAG_PREFERRED_HEIGHT;
     SetNodeWindowRepaint(nodeP);
 }
 
-_EXPORT void NU_SET_BORDER_TOP(NuNode* node, uint8_t borderTop)
+_EXPORT void NU_SET_MIN_HEIGHT(NuNode* node, uint16 value)
 {
     Node* nodeP = (Node*)node;
-    nodeP->base.borderTop = borderTop;
-    nodeP->overrideStyleFlags |= PROPERTY_FLAG_BORDER_TOP;
+    nodeP->base.minHeight = value;
+    nodeP->overrideStyleFlags |= PROPERTY_FLAG_MIN_HEIGHT;
     SetNodeWindowRepaint(nodeP);
 }
 
-_EXPORT void NU_SET_BORDER_BOTTOM(NuNode* node, uint8_t borderBottom)
+_EXPORT void NU_SET_MAX_HEIGHT(NuNode* node, uint16 value)
 {
     Node* nodeP = (Node*)node;
-    nodeP->base.borderBottom = borderBottom;
-    nodeP->overrideStyleFlags |= PROPERTY_FLAG_BORDER_BOTTOM;
+    nodeP->base.maxHeight = value;
+    nodeP->overrideStyleFlags |= PROPERTY_FLAG_MAX_HEIGHT;
     SetNodeWindowRepaint(nodeP);
 }
 
-_EXPORT void NU_SET_BORDER_LEFT(NuNode* node, uint8_t borderLeft)
+_EXPORT void NU_SET_ALIGN_HORIZONTAL(NuNode* node, enum NuStyleAlignValue value)
 {
     Node* nodeP = (Node*)node;
-    nodeP->base.borderLeft = borderLeft;
-    nodeP->overrideStyleFlags |= PROPERTY_FLAG_BORDER_LEFT;
+    switch(value) {
+        case NU_STYLE_ALIGN_LEFT:
+            nodeP->horizontalAlignment = 0;
+            nodeP->overrideStyleFlags |= PROPERTY_FLAG_ALIGN_H;
+            break;
+        case NU_STYLE_ALIGN_CENTER:
+            nodeP->horizontalAlignment = 1;
+            nodeP->overrideStyleFlags |= PROPERTY_FLAG_ALIGN_H;
+            break;
+        case NU_STYLE_ALIGN_RIGHT:
+            nodeP->horizontalAlignment = 2;
+            nodeP->overrideStyleFlags |= PROPERTY_FLAG_ALIGN_H;
+            break;
+        default:
+            break;
+    }
     SetNodeWindowRepaint(nodeP);
 }
 
-_EXPORT void NU_SET_BORDER_RIGHT(NuNode* node, uint8_t borderRight)
+_EXPORT void NU_SET_ALIGN_VERTICAL(NuNode* node, enum NuStyleAlignValue value)
 {
     Node* nodeP = (Node*)node;
-    nodeP->base.borderRight = borderRight;
-    nodeP->overrideStyleFlags |= PROPERTY_FLAG_BORDER_RIGHT;
+    switch(value) {
+        case NU_STYLE_ALIGN_TOP:
+            nodeP->verticalAlignment = 0;
+            nodeP->overrideStyleFlags |= PROPERTY_FLAG_ALIGN_V;
+            break;
+        case NU_STYLE_ALIGN_CENTER:
+            nodeP->verticalAlignment = 1;
+            nodeP->overrideStyleFlags |= PROPERTY_FLAG_ALIGN_V;
+            break;
+        case NU_STYLE_ALIGN_BOTTOM:
+            nodeP->verticalAlignment = 2;
+            nodeP->overrideStyleFlags |= PROPERTY_FLAG_ALIGN_V;
+            break;
+        default:
+            break;
+    }
     SetNodeWindowRepaint(nodeP);
 }
 
-_EXPORT void NU_SET_BORDER_RADIUS_TL(NuNode* node, uint8_t borderRadiusTl)
+_EXPORT void NU_SET_TEXT_ALIGN_HORIZONTAL(NuNode* node, enum NuStyleAlignValue value)
 {
     Node* nodeP = (Node*)node;
-    nodeP->base.borderRadiusTl = borderRadiusTl;
-    nodeP->overrideStyleFlags |= PROPERTY_FLAG_BORDER_RADIUS_TL;
+    switch(value) {
+        case NU_STYLE_ALIGN_LEFT:
+            nodeP->horizontalTextAlignment = 0;
+            nodeP->overrideStyleFlags |= PROPERTY_FLAG_TEXT_ALIGN_H;
+            break;
+        case NU_STYLE_ALIGN_CENTER:
+            nodeP->horizontalTextAlignment = 1;
+            nodeP->overrideStyleFlags |= PROPERTY_FLAG_TEXT_ALIGN_H;
+            break;
+        case NU_STYLE_ALIGN_RIGHT:
+            nodeP->horizontalTextAlignment = 2;
+            nodeP->overrideStyleFlags |= PROPERTY_FLAG_TEXT_ALIGN_H;
+            break;
+        default:
+            break;
+    }
     SetNodeWindowRepaint(nodeP);
 }
 
-_EXPORT void NU_SET_BORDER_RADIUS_TR(NuNode* node, uint8_t borderRadiusTr)
+_EXPORT void NU_SET_TEXT_ALIGN_VERTICAL(NuNode* node, enum NuStyleAlignValue value)
 {
     Node* nodeP = (Node*)node;
-    nodeP->base.borderRadiusTr = borderRadiusTr;
-    nodeP->overrideStyleFlags |= PROPERTY_FLAG_BORDER_RADIUS_TR;
+    switch(value) {
+        case NU_STYLE_ALIGN_TOP:
+            nodeP->verticalTextAlignment = 0;
+            nodeP->overrideStyleFlags |= PROPERTY_FLAG_TEXT_ALIGN_V;
+            break;
+        case NU_STYLE_ALIGN_CENTER:
+            nodeP->verticalTextAlignment = 1;
+            nodeP->overrideStyleFlags |= PROPERTY_FLAG_TEXT_ALIGN_V;
+            break;
+        case NU_STYLE_ALIGN_BOTTOM:
+            nodeP->verticalTextAlignment = 2;
+            nodeP->overrideStyleFlags |= PROPERTY_FLAG_TEXT_ALIGN_V;
+            break;
+        default:
+            break;
+    }
     SetNodeWindowRepaint(nodeP);
 }
 
-_EXPORT void NU_SET_BORDER_RADIUS_BL(NuNode* node, uint8_t borderRadiusBl)
+_EXPORT void NU_SET_TOP(NuNode* node, uint16 value)
 {
     Node* nodeP = (Node*)node;
-    nodeP->base.borderRadiusBl = borderRadiusBl;
-    nodeP->overrideStyleFlags |= PROPERTY_FLAG_BORDER_RADIUS_BL;
+    nodeP->base.top = value;
+    nodeP->overrideStyleFlags |= PROPERTY_FLAG_TOP;
     SetNodeWindowRepaint(nodeP);
 }
 
-_EXPORT void NU_SET_BORDER_RADIUS_BR(NuNode* node, uint8_t borderRadiusBr)
+_EXPORT void NU_SET_BOTTOM(NuNode* node, uint16 value)
 {
     Node* nodeP = (Node*)node;
-    nodeP->base.borderRadiusBr = borderRadiusBr;
-    nodeP->overrideStyleFlags |= PROPERTY_FLAG_BORDER_RADIUS_BR;
+    nodeP->base.bottom = value;
+    nodeP->overrideStyleFlags |= PROPERTY_FLAG_BOTTOM;
     SetNodeWindowRepaint(nodeP);
 }
 
-_EXPORT void NU_SET_BACKGROUND_COLOR(NuNode* node, NuColor color)
+_EXPORT void NU_SET_LEFT(NuNode* node, uint16 value)
+{
+    Node* nodeP = (Node*)node;
+    nodeP->base.left = value;
+    nodeP->overrideStyleFlags |= PROPERTY_FLAG_LEFT;
+    SetNodeWindowRepaint(nodeP);
+}
+
+_EXPORT void NU_SET_RIGHT(NuNode* node, uint16 value)
+{
+    Node* nodeP = (Node*)node;
+    nodeP->base.right = value;
+    nodeP->overrideStyleFlags |= PROPERTY_FLAG_RIGHT;
+    SetNodeWindowRepaint(nodeP);
+}
+
+_EXPORT void NU_SET_BACKGROUND(NuNode* node, NuColor color)
 {
     Node* nodeP = (Node*)node;
     nodeP->base.backgroundR = color.r;
     nodeP->base.backgroundG = color.g;
     nodeP->base.backgroundB = color.b;
     nodeP->overrideStyleFlags |= PROPERTY_FLAG_BACKGROUND;
+    nodeP->layoutFlags &= ~(HIDE_BACKGROUND);
+    SetNodeWindowRepaint(nodeP);
+}
+
+_EXPORT void NU_SET_BACKGROUND_NONE(NuNode* node)
+{
+    Node* nodeP = (Node*)node;
+    nodeP->layoutFlags |= HIDE_BACKGROUND;
+    nodeP->overrideStyleFlags |= PROPERTY_FLAG_HIDE_BACKGROUND;
     SetNodeWindowRepaint(nodeP);
 }
 
@@ -878,12 +1056,776 @@ _EXPORT void NU_SET_TEXT_COLOR(NuNode* node, NuColor color)
 {
     Node* nodeP = (Node*)node;
     nodeP->textR = color.r;
-    nodeP->textB = color.g;
+    nodeP->textG = color.g;
     nodeP->textB = color.b;
     nodeP->overrideStyleFlags |= PROPERTY_FLAG_TEXT_COLOUR;
     SetNodeWindowRepaint(nodeP);
 }
 
+_EXPORT void NU_SET_BORDER(NuNode* node, uint8 value)
+{
+    Node* nodeP = (Node*)node;
+    nodeP->base.borderTop = value;
+    nodeP->base.borderBottom = value;
+    nodeP->base.borderLeft = value;
+    nodeP->base.borderRight = value;
+    nodeP->overrideStyleFlags |= (
+        PROPERTY_FLAG_BORDER_TOP |
+        PROPERTY_FLAG_BORDER_BOTTOM |
+        PROPERTY_FLAG_BORDER_LEFT |
+        PROPERTY_FLAG_BORDER_RIGHT
+    );
+    nodeP->base.borderHairlineFlags &= ~(BORDER_TOP_HAIRLINE |
+        BORDER_BOTTOM_HAIRLINE |
+        BORDER_LEFT_HAIRLINE |
+        BORDER_RIGHT_HAIRLINE);
+    SetNodeWindowRepaint(nodeP);
+}
+
+_EXPORT void NU_SET_BORDER_HAIRLINE(NuNode* node)
+{
+    Node* nodeP = (Node*)node;
+    nodeP->base.borderTop = 1;
+    nodeP->base.borderBottom = 1;
+    nodeP->base.borderLeft = 1;
+    nodeP->base.borderRight = 1;
+    nodeP->overrideStyleFlags |= (
+        PROPERTY_FLAG_BORDER_TOP |
+        PROPERTY_FLAG_BORDER_BOTTOM |
+        PROPERTY_FLAG_BORDER_LEFT |
+        PROPERTY_FLAG_BORDER_RIGHT
+    );
+    nodeP->base.borderHairlineFlags |= (
+        BORDER_TOP_HAIRLINE |
+        BORDER_BOTTOM_HAIRLINE |
+        BORDER_LEFT_HAIRLINE |
+        BORDER_RIGHT_HAIRLINE
+    );
+    SetNodeWindowRepaint(nodeP);
+}
+
+_EXPORT void NU_SET_BORDER_TOP(NuNode* node, uint8 value)
+{
+    Node* nodeP = (Node*)node;
+    nodeP->base.borderTop = value;
+    nodeP->overrideStyleFlags |= PROPERTY_FLAG_BORDER_TOP;
+    nodeP->base.borderHairlineFlags &= ~(BORDER_TOP_HAIRLINE);
+    SetNodeWindowRepaint(nodeP);
+}
+
+_EXPORT void NU_SET_BORDER_TOP_HAIRLINE(NuNode* node)
+{
+    Node* nodeP = (Node*)node;
+    nodeP->base.borderTop = 1;
+    nodeP->overrideStyleFlags |= PROPERTY_FLAG_BORDER_TOP;
+    nodeP->base.borderHairlineFlags |= BORDER_TOP_HAIRLINE;
+    SetNodeWindowRepaint(nodeP);
+}
+
+_EXPORT void NU_SET_BORDER_BOTTOM(NuNode* node, uint8 value)
+{
+    Node* nodeP = (Node*)node;
+    nodeP->base.borderBottom = value;
+    nodeP->overrideStyleFlags |= PROPERTY_FLAG_BORDER_BOTTOM;
+    nodeP->base.borderHairlineFlags &= ~(BORDER_BOTTOM_HAIRLINE);
+    SetNodeWindowRepaint(nodeP);
+}
+
+_EXPORT void NU_SET_BORDER_BOTTOM_HAIRLINE(NuNode* node)
+{
+    Node* nodeP = (Node*)node;
+    nodeP->base.borderBottom = 1;
+    nodeP->overrideStyleFlags |= PROPERTY_FLAG_BORDER_BOTTOM;
+    nodeP->base.borderHairlineFlags |= BORDER_BOTTOM_HAIRLINE;
+    SetNodeWindowRepaint(nodeP);
+}
+
+_EXPORT void NU_SET_BORDER_LEFT(NuNode* node, uint8 value)
+{
+    Node* nodeP = (Node*)node;
+    nodeP->base.borderLeft = value;
+    nodeP->overrideStyleFlags |= PROPERTY_FLAG_BORDER_LEFT;
+    nodeP->base.borderHairlineFlags &= ~(BORDER_LEFT_HAIRLINE);
+    SetNodeWindowRepaint(nodeP);
+}
+
+_EXPORT void NU_SET_BORDER_LEFT_HAIRLINE(NuNode* node)
+{
+    Node* nodeP = (Node*)node;
+    nodeP->base.borderLeft = 1;
+    nodeP->overrideStyleFlags |= PROPERTY_FLAG_BORDER_LEFT;
+    nodeP->base.borderHairlineFlags |= BORDER_LEFT_HAIRLINE;
+    SetNodeWindowRepaint(nodeP);
+}
+
+_EXPORT void NU_SET_BORDER_RIGHT(NuNode* node, uint8 value)
+{
+    Node* nodeP = (Node*)node;
+    nodeP->base.borderRight = value;
+    nodeP->overrideStyleFlags |= PROPERTY_FLAG_BORDER_RIGHT;
+    nodeP->base.borderHairlineFlags &= ~(BORDER_RIGHT_HAIRLINE);
+    SetNodeWindowRepaint(nodeP);
+}
+
+_EXPORT void NU_SET_BORDER_RIGHT_HAIRLINE(NuNode* node)
+{
+    Node* nodeP = (Node*)node;
+    nodeP->base.borderRight = 1;
+    nodeP->overrideStyleFlags |= PROPERTY_FLAG_BORDER_RIGHT;
+    nodeP->base.borderHairlineFlags |= BORDER_RIGHT_HAIRLINE;
+    SetNodeWindowRepaint(nodeP);
+}
+
+_EXPORT void NU_SET_BORDER_RADIUS(NuNode* node, uint8 value)
+{
+    Node* nodeP = (Node*)node;
+    nodeP->base.borderRadiusTl = value;
+    nodeP->base.borderRadiusTr = value;
+    nodeP->base.borderRadiusBl = value;
+    nodeP->base.borderRadiusBr = value;
+    nodeP->overrideStyleFlags |= (
+        PROPERTY_FLAG_BORDER_RADIUS_TL |
+        PROPERTY_FLAG_BORDER_RADIUS_TR |
+        PROPERTY_FLAG_BORDER_RADIUS_BL |
+        PROPERTY_FLAG_BORDER_RADIUS_BR
+    );
+    SetNodeWindowRepaint(nodeP);
+}
+
+_EXPORT void NU_SET_BORDER_RADIUS_TOP_LEFT(NuNode* node, uint8 value)
+{
+    Node* nodeP = (Node*)node;
+    nodeP->base.borderRadiusTl = value;
+    nodeP->overrideStyleFlags |= PROPERTY_FLAG_BORDER_RADIUS_TL;
+    SetNodeWindowRepaint(nodeP);
+}
+
+_EXPORT void NU_SET_BORDER_RADIUS_TOP_RIGHT(NuNode* node, uint8 value)
+{
+    Node* nodeP = (Node*)node;
+    nodeP->base.borderRadiusTr = value;
+    nodeP->overrideStyleFlags |= PROPERTY_FLAG_BORDER_RADIUS_TR;
+    SetNodeWindowRepaint(nodeP);
+}
+
+_EXPORT void NU_SET_BORDER_RADIUS_BOTTOM_LEFT(NuNode* node, uint8 value)
+{
+    Node* nodeP = (Node*)node;
+    nodeP->base.borderRadiusBl = value;
+    nodeP->overrideStyleFlags |= PROPERTY_FLAG_BORDER_RADIUS_BL;
+    SetNodeWindowRepaint(nodeP);
+}
+
+_EXPORT void NU_SET_BORDER_RADIUS_BOTTOM_RIGHT(NuNode* node, uint8 value)
+{
+    Node* nodeP = (Node*)node;
+    nodeP->base.borderRadiusBr = value;
+    nodeP->overrideStyleFlags |= PROPERTY_FLAG_BORDER_RADIUS_BR;
+    SetNodeWindowRepaint(nodeP);
+}
+
+_EXPORT void NU_SET_PADDING(NuNode* node, uint8 value)
+{
+    Node* nodeP = (Node*)node;
+    nodeP->base.padTop = value;
+    nodeP->base.padBottom = value;
+    nodeP->base.padLeft = value;
+    nodeP->base.padRight = value;
+    nodeP->overrideStyleFlags |= (
+        PROPERTY_FLAG_PAD_TOP |
+        PROPERTY_FLAG_PAD_BOTTOM |
+        PROPERTY_FLAG_PAD_LEFT |
+        PROPERTY_FLAG_PAD_RIGHT
+    );
+    SetNodeWindowRepaint(nodeP);
+}
+
+_EXPORT void NU_SET_PADDING_TOP(NuNode* node, uint8 value)
+{
+    Node* nodeP = (Node*)node;
+    nodeP->base.padTop = value;
+    nodeP->overrideStyleFlags |= PROPERTY_FLAG_PAD_TOP;
+    SetNodeWindowRepaint(nodeP);
+}
+
+_EXPORT void NU_SET_PADDING_BOTTOM(NuNode* node, uint8 value)
+{
+    Node* nodeP = (Node*)node;
+    nodeP->base.padBottom = value;
+    nodeP->overrideStyleFlags |= PROPERTY_FLAG_PAD_BOTTOM;
+    SetNodeWindowRepaint(nodeP);
+}
+
+_EXPORT void NU_SET_PADDING_LEFT(NuNode* node, uint8 value)
+{
+    Node* nodeP = (Node*)node;
+    nodeP->base.padLeft = value;
+    nodeP->overrideStyleFlags |= PROPERTY_FLAG_PAD_LEFT;
+    SetNodeWindowRepaint(nodeP);
+}
+
+_EXPORT void NU_SET_PADDING_RIGHT(NuNode* node, uint8 value)
+{
+    Node* nodeP = (Node*)node;
+    nodeP->base.padRight = value;
+    nodeP->overrideStyleFlags |= PROPERTY_FLAG_PAD_RIGHT;
+    SetNodeWindowRepaint(nodeP);
+}
+
+_EXPORT void NU_SET_FONT(NuNode* node, const char* name)
+{
+    Node* nodeP = (Node*)node;
+    void* foundFont = LinearStringmap_Get(&GUI.stylesheet.fontNameIndexMap, name);
+    if (foundFont) {
+        nodeP->fontIdx = *(uint8*)foundFont;
+        nodeP->overrideStyleFlags |= PROPERTY_FLAG_FONT;
+    }
+    SetNodeWindowRepaint(nodeP);
+}
+
+_EXPORT void NU_SET_BOX_SHADOW(NuNode* node, int8 offsetX, int8 offsetY, uint8 blur, int8 spread, NuColor color)
+{
+    Node* nodeP = (Node*)node;
+    nodeP->layoutFlags |= BOX_SHADOW;
+    nodeP->base.boxShadowOffsetX = offsetX;
+    nodeP->base.boxShadowOffsetY = offsetY;
+    nodeP->base.boxShadowBlur = blur;
+    nodeP->base.boxShadowSpread = spread;
+    nodeP->base.boxShadowR = color.r;
+    nodeP->base.boxShadowG = color.g;
+    nodeP->base.boxShadowB = color.b;
+    nodeP->base.boxShadowA = color.a;
+    nodeP->overrideStyleFlags |= PROPERTY_FLAG_BOX_SHADOW;
+    SetNodeWindowRepaint(nodeP);
+}
+
+_EXPORT void NU_SET_BOX_SHADOW_NONE(NuNode* node)
+{
+    Node* nodeP = (Node*)node;
+    nodeP->layoutFlags &= ~(BOX_SHADOW);
+    nodeP->overrideStyleFlags |= PROPERTY_FLAG_BOX_SHADOW;
+    SetNodeWindowRepaint(nodeP);
+}
+
+_EXPORT void NU_SET_IMAGE_SOURCE(NuImage* imageNode, const char* filepath)
+{
+    Node* nodeP = (Node*)imageNode;
+    if (nodeP->type != NU_TYPE_IMAGE) return;
+    int imageHandle = ImageResourceManager_ImageHandleFromFilepath(&GUI.imageResourceManager, filepath);
+
+    // Decrement node reference count of previous style image (if there is one)
+    if (nodeP->special.image.imageHandle != 0) {
+        ImageResourceManager_DecrementImageNodeReferenceCount(&GUI.imageResourceManager, nodeP->special.image.imageHandle);
+    }
+    // Increment node reference count of image
+    ImageResourceManager_IncrementImageNodeReferenceCount(&GUI.imageResourceManager, imageHandle);
+
+
+    if (imageHandle == 0) imageHandle = ImageResourceManager_LoadImage(&GUI.imageResourceManager, &GUI.displayManager, filepath);
+    nodeP->special.image.imageHandle = imageHandle;
+    nodeP->overrideStyleFlags |= PROPERTY_FLAG_IMAGE;
+    SetNodeWindowRepaint(nodeP);
+}
+
+_EXPORT void NU_SET_WIDTH_IMAGE(NuImage* imageNode)
+{
+    Node* nodeP = (Node*)imageNode;
+    if (nodeP->type != NU_TYPE_IMAGE) return;
+
+    nodeP->special.image.widthDimType = IMAGE_DIM_INTRINSIC;
+    nodeP->overrideStyleFlags |= PROPERTY_FLAG_IMAGE_WIDTH_DIM;
+    SetNodeWindowRepaint(nodeP);
+}
+
+_EXPORT void NU_SET_HEIGHT_IMAGE(NuImage* imageNode)
+{
+    Node* nodeP = (Node*)imageNode;
+    if (nodeP->type != NU_TYPE_IMAGE) return;
+
+    nodeP->special.image.heightDimType = IMAGE_DIM_INTRINSIC;
+    nodeP->overrideStyleFlags |= PROPERTY_FLAG_IMAGE_HEIGHT_DIM;
+    SetNodeWindowRepaint(nodeP);
+}
+
+_EXPORT void NU_SET_WIDTH_ASPECT(NuImage* imageNode)
+{
+    Node* nodeP = (Node*)imageNode;
+    if (nodeP->type != NU_TYPE_IMAGE) return;
+
+    nodeP->special.image.widthDimType = IMAGE_DIM_ASPECT;
+    nodeP->overrideStyleFlags |= PROPERTY_FLAG_IMAGE_WIDTH_DIM;
+    SetNodeWindowRepaint(nodeP);
+}
+
+_EXPORT void NU_SET_HEIGHT_ASPECT(NuImage* imageNode)
+{
+    Node* nodeP = (Node*)imageNode;
+    if (nodeP->type != NU_TYPE_IMAGE) return;
+
+    nodeP->special.image.heightDimType = IMAGE_DIM_ASPECT;
+    nodeP->overrideStyleFlags |= PROPERTY_FLAG_IMAGE_HEIGHT_DIM;
+    SetNodeWindowRepaint(nodeP);
+}
+
+_EXPORT void NU_SET_IMAGE_REPEAT(NuImage* imageNode, enum NuStyleImageRepeatValue value)
+{
+    Node* nodeP = (Node*)imageNode;
+    if (nodeP->type != NU_TYPE_IMAGE) return;
+
+    switch(value) {
+        case NU_STYLE_IMAGE_REPEAT_NONE:
+            nodeP->special.image.repeat = IMAGE_REPEAT_NONE;
+            nodeP->overrideStyleFlags |= PROPERTY_FLAG_IMAGE_REPEAT;
+            break;
+        case NU_STYLE_IMAGE_REPEAT_HORIZONTAL:
+            nodeP->special.image.repeat = IMAGE_REPEAT_HORIZONTAL;
+            nodeP->overrideStyleFlags |= PROPERTY_FLAG_IMAGE_REPEAT;
+            break;
+        case NU_STYLE_IMAGE_REPEAT_VERTICAL:
+            nodeP->special.image.repeat = IMAGE_REPEAT_VERTICAL;
+            nodeP->overrideStyleFlags |= PROPERTY_FLAG_IMAGE_REPEAT;
+            break;
+        case NU_STYLE_IMAGE_REPEAT_BOTH:
+            nodeP->special.image.repeat = IMAGE_REPEAT_BOTH;
+            nodeP->overrideStyleFlags |= PROPERTY_FLAG_IMAGE_REPEAT;
+            break;
+    }
+    SetNodeWindowRepaint(nodeP);
+}
+
+_EXPORT void NU_SET_IMAGE_FILTER(NuImage* imageNode, enum NuStyleImageFilterValue value)
+{
+    Node* nodeP = (Node*)imageNode;
+    if (nodeP->type != NU_TYPE_IMAGE) return;
+
+    switch(value) {
+        case NU_STYLE_IMAGE_FILTER_LINEAR:
+            nodeP->special.image.filter = IMAGE_FILTER_LINEAR;
+            nodeP->overrideStyleFlags |= PROPERTY_FLAG_IMAGE_FILTER;
+            break;
+        case NU_STYLE_IMAGE_FILTER_NEAREST:
+            nodeP->special.image.filter = IMAGE_FILTER_NEAREST;
+            nodeP->overrideStyleFlags |= PROPERTY_FLAG_IMAGE_FILTER;
+            break;
+    }
+    SetNodeWindowRepaint(nodeP);
+}
+
+// --------------------------------------------
+// --- Node Style Remove Override Functions ---
+// --------------------------------------------
+_EXPORT void NU_INHERIT_DIR(NuNode* node)
+{
+    Node* nodeP = (Node*)node;
+    nodeP->overrideStyleFlags &= ~(PROPERTY_FLAG_LAYOUT_DIR);
+    Stylesheet_ApplyStyleAttributeToNode(&GUI.stylesheet, nodeP, NODE_PSEUDO(nodeP), PROPERTY_FLAG_LAYOUT_DIR);
+    SetNodeWindowRepaint(nodeP);
+}
+
+_EXPORT void NU_INHERIT_GROW(NuNode* node)
+{
+    Node* nodeP = (Node*)node;
+    nodeP->overrideStyleFlags &= ~(PROPERTY_FLAG_GROW);
+    Stylesheet_ApplyStyleAttributeToNode(&GUI.stylesheet, nodeP, NODE_PSEUDO(nodeP), PROPERTY_FLAG_GROW);
+    SetNodeWindowRepaint(nodeP);
+}
+
+_EXPORT void NU_INHERIT_OVERFLOW_VERTICAL(NuNode* node)
+{
+    Node* nodeP = (Node*)node;
+    nodeP->overrideStyleFlags &= ~(PROPERTY_FLAG_VERTICAL_SCROLL);
+    Stylesheet_ApplyStyleAttributeToNode(&GUI.stylesheet, nodeP, NODE_PSEUDO(nodeP), PROPERTY_FLAG_VERTICAL_SCROLL);
+    SetNodeWindowRepaint(nodeP);
+}
+
+_EXPORT void NU_INHERIT_OVERFLOW_HORIZONTAL(NuNode* node)
+{
+    Node* nodeP = (Node*)node;
+    nodeP->overrideStyleFlags &= ~(PROPERTY_FLAG_HORIZONTAL_SCROLL);
+    Stylesheet_ApplyStyleAttributeToNode(&GUI.stylesheet, nodeP, NODE_PSEUDO(nodeP), PROPERTY_FLAG_HORIZONTAL_SCROLL);
+    SetNodeWindowRepaint(nodeP);
+}
+
+_EXPORT void NU_INHERIT_POSITION(NuNode* node)
+{
+    Node* nodeP = (Node*)node;
+    nodeP->overrideStyleFlags &= ~(PROPERTY_FLAG_POSITION_ABSOLUTE);
+    Stylesheet_ApplyStyleAttributeToNode(&GUI.stylesheet, nodeP, NODE_PSEUDO(nodeP), PROPERTY_FLAG_POSITION_ABSOLUTE);
+    SetNodeWindowRepaint(nodeP);
+}
+
+_EXPORT void NU_INHERIT_HIDE(NuNode* node)
+{
+    Node* nodeP = (Node*)node;
+    nodeP->overrideStyleFlags &= ~(PROPERTY_FLAG_HIDDEN);
+    Stylesheet_ApplyStyleAttributeToNode(&GUI.stylesheet, nodeP, NODE_PSEUDO(nodeP), PROPERTY_FLAG_HIDDEN);
+    SetNodeWindowRepaint(nodeP);
+}
+
+_EXPORT void NU_INHERIT_IGNORE_MOUSE(NuNode* node)
+{
+    Node* nodeP = (Node*)node;
+    nodeP->overrideStyleFlags &= ~(PROPERTY_FLAG_IGNORE_MOUSE);
+    Stylesheet_ApplyStyleAttributeToNode(&GUI.stylesheet, nodeP, NODE_PSEUDO(nodeP), PROPERTY_FLAG_IGNORE_MOUSE);
+    SetNodeWindowRepaint(nodeP);
+}
+
+_EXPORT void NU_INHERIT_GAP(NuNode* node)
+{
+    Node* nodeP = (Node*)node;
+    nodeP->overrideStyleFlags &= ~(PROPERTY_FLAG_GAP);
+    Stylesheet_ApplyStyleAttributeToNode(&GUI.stylesheet, nodeP, NODE_PSEUDO(nodeP), PROPERTY_FLAG_GAP);
+    SetNodeWindowRepaint(nodeP);
+}
+
+_EXPORT void NU_INHERIT_WIDTH(NuNode* node)
+{
+    Node* nodeP = (Node*)node;
+    nodeP->overrideStyleFlags &= ~(PROPERTY_FLAG_PREFERRED_WIDTH);
+    Stylesheet_ApplyStyleAttributeToNode(&GUI.stylesheet, nodeP, NODE_PSEUDO(nodeP), PROPERTY_FLAG_PREFERRED_WIDTH);
+    SetNodeWindowRepaint(nodeP);
+}
+
+_EXPORT void NU_INHERIT_MIN_WIDTH(NuNode* node)
+{
+    Node* nodeP = (Node*)node;
+    nodeP->overrideStyleFlags &= ~(PROPERTY_FLAG_MIN_WIDTH);
+    Stylesheet_ApplyStyleAttributeToNode(&GUI.stylesheet, nodeP, NODE_PSEUDO(nodeP), PROPERTY_FLAG_MIN_WIDTH);
+    SetNodeWindowRepaint(nodeP);
+}
+
+_EXPORT void NU_INHERIT_MAX_WIDTH(NuNode* node)
+{
+    Node* nodeP = (Node*)node;
+    nodeP->overrideStyleFlags &= ~(PROPERTY_FLAG_MAX_WIDTH);
+    Stylesheet_ApplyStyleAttributeToNode(&GUI.stylesheet, nodeP, NODE_PSEUDO(nodeP), PROPERTY_FLAG_MAX_WIDTH);
+    SetNodeWindowRepaint(nodeP);
+}
+
+_EXPORT void NU_INHERIT_HEIGHT(NuNode* node)
+{
+    Node* nodeP = (Node*)node;
+    nodeP->overrideStyleFlags &= ~(PROPERTY_FLAG_PREFERRED_HEIGHT);
+    Stylesheet_ApplyStyleAttributeToNode(&GUI.stylesheet, nodeP, NODE_PSEUDO(nodeP), PROPERTY_FLAG_PREFERRED_HEIGHT);
+    SetNodeWindowRepaint(nodeP);
+}
+
+_EXPORT void NU_INHERIT_MIN_HEIGHT(NuNode* node)
+{
+    Node* nodeP = (Node*)node;
+    nodeP->overrideStyleFlags &= ~(PROPERTY_FLAG_MIN_HEIGHT);
+    Stylesheet_ApplyStyleAttributeToNode(&GUI.stylesheet, nodeP, NODE_PSEUDO(nodeP), PROPERTY_FLAG_MIN_HEIGHT);
+    SetNodeWindowRepaint(nodeP);
+}
+
+_EXPORT void NU_INHERIT_MAX_HEIGHT(NuNode* node)
+{
+    Node* nodeP = (Node*)node;
+    nodeP->overrideStyleFlags &= ~(PROPERTY_FLAG_MAX_HEIGHT);
+    Stylesheet_ApplyStyleAttributeToNode(&GUI.stylesheet, nodeP, NODE_PSEUDO(nodeP), PROPERTY_FLAG_MAX_HEIGHT);
+    SetNodeWindowRepaint(nodeP);
+}
+
+_EXPORT void NU_INHERIT_ALIGN_HORIZONTAL(NuNode* node)
+{
+    Node* nodeP = (Node*)node;
+    nodeP->overrideStyleFlags &= ~(PROPERTY_FLAG_ALIGN_H);
+    Stylesheet_ApplyStyleAttributeToNode(&GUI.stylesheet, nodeP, NODE_PSEUDO(nodeP), PROPERTY_FLAG_ALIGN_H);
+    SetNodeWindowRepaint(nodeP);
+}
+
+_EXPORT void NU_INHERIT_ALIGN_VERTICAL(NuNode* node)
+{
+    Node* nodeP = (Node*)node;
+    nodeP->overrideStyleFlags &= ~(PROPERTY_FLAG_ALIGN_V);
+    Stylesheet_ApplyStyleAttributeToNode(&GUI.stylesheet, nodeP, NODE_PSEUDO(nodeP), PROPERTY_FLAG_ALIGN_V);
+    SetNodeWindowRepaint(nodeP);
+}
+
+_EXPORT void NU_INHERIT_TEXT_ALIGN_HORIZONTAL(NuNode* node)
+{
+    Node* nodeP = (Node*)node;
+    nodeP->overrideStyleFlags &= ~(PROPERTY_FLAG_TEXT_ALIGN_H);
+    Stylesheet_ApplyStyleAttributeToNode(&GUI.stylesheet, nodeP, NODE_PSEUDO(nodeP), PROPERTY_FLAG_TEXT_ALIGN_H);
+    SetNodeWindowRepaint(nodeP);
+}
+
+_EXPORT void NU_INHERIT_TEXT_ALIGN_VERTICAL(NuNode* node)
+{
+    Node* nodeP = (Node*)node;
+    nodeP->overrideStyleFlags &= ~(PROPERTY_FLAG_TEXT_ALIGN_V);
+    Stylesheet_ApplyStyleAttributeToNode(&GUI.stylesheet, nodeP, NODE_PSEUDO(nodeP), PROPERTY_FLAG_TEXT_ALIGN_V);
+    SetNodeWindowRepaint(nodeP);
+}
+
+_EXPORT void NU_INHERIT_TOP(NuNode* node)
+{
+    Node* nodeP = (Node*)node;
+    nodeP->overrideStyleFlags &= ~(PROPERTY_FLAG_TOP);
+    Stylesheet_ApplyStyleAttributeToNode(&GUI.stylesheet, nodeP, NODE_PSEUDO(nodeP), PROPERTY_FLAG_TOP);
+    SetNodeWindowRepaint(nodeP);
+}
+
+_EXPORT void NU_INHERIT_BOTTOM(NuNode* node)
+{
+    Node* nodeP = (Node*)node;
+    nodeP->overrideStyleFlags &= ~(PROPERTY_FLAG_BOTTOM);
+    Stylesheet_ApplyStyleAttributeToNode(&GUI.stylesheet, nodeP, NODE_PSEUDO(nodeP), PROPERTY_FLAG_BOTTOM);
+    SetNodeWindowRepaint(nodeP);
+}
+
+_EXPORT void NU_INHERIT_LEFT(NuNode* node)
+{
+    Node* nodeP = (Node*)node;
+    nodeP->overrideStyleFlags &= ~(PROPERTY_FLAG_LEFT);
+    Stylesheet_ApplyStyleAttributeToNode(&GUI.stylesheet, nodeP, NODE_PSEUDO(nodeP), PROPERTY_FLAG_LEFT);
+    SetNodeWindowRepaint(nodeP);
+}
+
+_EXPORT void NU_INHERIT_RIGHT(NuNode* node)
+{
+    Node* nodeP = (Node*)node;
+    nodeP->overrideStyleFlags &= ~(PROPERTY_FLAG_RIGHT);
+    Stylesheet_ApplyStyleAttributeToNode(&GUI.stylesheet, nodeP, NODE_PSEUDO(nodeP), PROPERTY_FLAG_RIGHT);
+    SetNodeWindowRepaint(nodeP);
+}
+
+_EXPORT void NU_INHERIT_BACKGROUND(NuNode* node)
+{
+    Node* nodeP = (Node*)node;
+    nodeP->overrideStyleFlags &= ~(PROPERTY_FLAG_BACKGROUND);
+    Stylesheet_ApplyStyleAttributeToNode(&GUI.stylesheet, nodeP, NODE_PSEUDO(nodeP), PROPERTY_FLAG_BACKGROUND);
+    SetNodeWindowRepaint(nodeP);
+}
+
+_EXPORT void NU_INHERIT_BACKGROUND_NONE(NuNode* node)
+{
+    Node* nodeP = (Node*)node;
+    nodeP->overrideStyleFlags &= ~(PROPERTY_FLAG_HIDE_BACKGROUND);
+    Stylesheet_ApplyStyleAttributeToNode(&GUI.stylesheet, nodeP, NODE_PSEUDO(nodeP), PROPERTY_FLAG_HIDE_BACKGROUND);
+    SetNodeWindowRepaint(nodeP);
+}
+
+_EXPORT void NU_INHERIT_BORDER_COLOR(NuNode* node)
+{
+    Node* nodeP = (Node*)node;
+    nodeP->overrideStyleFlags &= ~(PROPERTY_FLAG_BORDER_COLOUR);
+    Stylesheet_ApplyStyleAttributeToNode(&GUI.stylesheet, nodeP, NODE_PSEUDO(nodeP), PROPERTY_FLAG_BORDER_COLOUR);
+    SetNodeWindowRepaint(nodeP);
+}
+
+_EXPORT void NU_INHERIT_TEXT_COLOR(NuNode* node)
+{
+    Node* nodeP = (Node*)node;
+    nodeP->overrideStyleFlags &= ~(PROPERTY_FLAG_TEXT_COLOUR);
+    Stylesheet_ApplyStyleAttributeToNode(&GUI.stylesheet, nodeP, NODE_PSEUDO(nodeP), PROPERTY_FLAG_TEXT_COLOUR);
+    SetNodeWindowRepaint(nodeP);
+}
+
+_EXPORT void NU_INHERIT_BORDER(NuNode* node)
+{
+    Node* nodeP = (Node*)node;
+    nodeP->overrideStyleFlags &= ~(
+        PROPERTY_FLAG_BORDER_TOP |
+        PROPERTY_FLAG_BORDER_BOTTOM |
+        PROPERTY_FLAG_BORDER_LEFT |
+        PROPERTY_FLAG_BORDER_RIGHT
+    );
+    Stylesheet_ApplyStyleAttributeToNode(&GUI.stylesheet, nodeP, NODE_PSEUDO(nodeP), PROPERTY_FLAG_BORDER_TOP);
+    Stylesheet_ApplyStyleAttributeToNode(&GUI.stylesheet, nodeP, NODE_PSEUDO(nodeP), PROPERTY_FLAG_BORDER_BOTTOM);
+    Stylesheet_ApplyStyleAttributeToNode(&GUI.stylesheet, nodeP, NODE_PSEUDO(nodeP), PROPERTY_FLAG_BORDER_LEFT);
+    Stylesheet_ApplyStyleAttributeToNode(&GUI.stylesheet, nodeP, NODE_PSEUDO(nodeP), PROPERTY_FLAG_BORDER_RIGHT);
+    SetNodeWindowRepaint(nodeP);
+}
+
+_EXPORT void NU_INHERIT_BORDER_TOP(NuNode* node)
+{
+    Node* nodeP = (Node*)node;
+    nodeP->overrideStyleFlags &= ~(PROPERTY_FLAG_BORDER_TOP);
+    Stylesheet_ApplyStyleAttributeToNode(&GUI.stylesheet, nodeP, NODE_PSEUDO(nodeP), PROPERTY_FLAG_BORDER_TOP);
+    SetNodeWindowRepaint(nodeP);
+}
+
+_EXPORT void NU_INHERIT_BORDER_BOTTOM(NuNode* node)
+{
+    Node* nodeP = (Node*)node;
+    nodeP->overrideStyleFlags &= ~(PROPERTY_FLAG_BORDER_BOTTOM);
+    Stylesheet_ApplyStyleAttributeToNode(&GUI.stylesheet, nodeP, NODE_PSEUDO(nodeP), PROPERTY_FLAG_BORDER_BOTTOM);
+    SetNodeWindowRepaint(nodeP);
+}
+
+_EXPORT void NU_INHERIT_BORDER_LEFT(NuNode* node)
+{
+    Node* nodeP = (Node*)node;
+    nodeP->overrideStyleFlags &= ~(PROPERTY_FLAG_BORDER_LEFT);
+    Stylesheet_ApplyStyleAttributeToNode(&GUI.stylesheet, nodeP, NODE_PSEUDO(nodeP), PROPERTY_FLAG_BORDER_LEFT);
+    SetNodeWindowRepaint(nodeP);
+}
+
+_EXPORT void NU_INHERIT_BORDER_RIGHT(NuNode* node)
+{
+    Node* nodeP = (Node*)node;
+    nodeP->overrideStyleFlags &= ~(PROPERTY_FLAG_BORDER_RIGHT);
+    Stylesheet_ApplyStyleAttributeToNode(&GUI.stylesheet, nodeP, NODE_PSEUDO(nodeP), PROPERTY_FLAG_BORDER_RIGHT);
+    SetNodeWindowRepaint(nodeP);
+}
+
+_EXPORT void NU_INHERIT_BORDER_RADIUS(NuNode* node)
+{
+    Node* nodeP = (Node*)node;
+    nodeP->overrideStyleFlags &= ~(
+        PROPERTY_FLAG_BORDER_RADIUS_TL |
+        PROPERTY_FLAG_BORDER_RADIUS_TR |
+        PROPERTY_FLAG_BORDER_RADIUS_BL |
+        PROPERTY_FLAG_BORDER_RADIUS_BR
+    );
+    Stylesheet_ApplyStyleAttributeToNode(&GUI.stylesheet, nodeP, NODE_PSEUDO(nodeP), PROPERTY_FLAG_BORDER_RADIUS_TL);
+    Stylesheet_ApplyStyleAttributeToNode(&GUI.stylesheet, nodeP, NODE_PSEUDO(nodeP), PROPERTY_FLAG_BORDER_RADIUS_TR);
+    Stylesheet_ApplyStyleAttributeToNode(&GUI.stylesheet, nodeP, NODE_PSEUDO(nodeP), PROPERTY_FLAG_BORDER_RADIUS_BL);
+    Stylesheet_ApplyStyleAttributeToNode(&GUI.stylesheet, nodeP, NODE_PSEUDO(nodeP), PROPERTY_FLAG_BORDER_RADIUS_BR);
+    SetNodeWindowRepaint(nodeP);
+}
+
+_EXPORT void NU_INHERIT_BORDER_RADIUS_TOP_LEFT(NuNode* node)
+{
+    Node* nodeP = (Node*)node;
+    nodeP->overrideStyleFlags &= ~(PROPERTY_FLAG_BORDER_RADIUS_TL);
+    Stylesheet_ApplyStyleAttributeToNode(&GUI.stylesheet, nodeP, NODE_PSEUDO(nodeP), PROPERTY_FLAG_BORDER_RADIUS_TL);
+    SetNodeWindowRepaint(nodeP);
+}
+
+_EXPORT void NU_INHERIT_BORDER_RADIUS_TOP_RIGHT(NuNode* node)
+{
+    Node* nodeP = (Node*)node;
+    nodeP->overrideStyleFlags &= ~(PROPERTY_FLAG_BORDER_RADIUS_TR);
+    Stylesheet_ApplyStyleAttributeToNode(&GUI.stylesheet, nodeP, NODE_PSEUDO(nodeP), PROPERTY_FLAG_BORDER_RADIUS_TR);
+    SetNodeWindowRepaint(nodeP);
+}
+
+_EXPORT void NU_INHERIT_BORDER_RADIUS_BOTTOM_LEFT(NuNode* node)
+{
+    Node* nodeP = (Node*)node;
+    nodeP->overrideStyleFlags &= ~(PROPERTY_FLAG_BORDER_RADIUS_BL);
+    Stylesheet_ApplyStyleAttributeToNode(&GUI.stylesheet, nodeP, NODE_PSEUDO(nodeP), PROPERTY_FLAG_BORDER_RADIUS_BL);
+    SetNodeWindowRepaint(nodeP);
+}
+
+_EXPORT void NU_INHERIT_BORDER_RADIUS_BOTTOM_RIGHT(NuNode* node)
+{
+    Node* nodeP = (Node*)node;
+    nodeP->overrideStyleFlags &= ~(PROPERTY_FLAG_BORDER_RADIUS_BR);
+    Stylesheet_ApplyStyleAttributeToNode(&GUI.stylesheet, nodeP, NODE_PSEUDO(nodeP), PROPERTY_FLAG_BORDER_RADIUS_BR);
+    SetNodeWindowRepaint(nodeP);
+}
+
+_EXPORT void NU_INHERIT_PADDING(NuNode* node)
+{
+    Node* nodeP = (Node*)node;
+    nodeP->overrideStyleFlags &= ~(
+        PROPERTY_FLAG_PAD_TOP |
+        PROPERTY_FLAG_PAD_BOTTOM |
+        PROPERTY_FLAG_PAD_LEFT |
+        PROPERTY_FLAG_PAD_RIGHT
+    );
+    Stylesheet_ApplyStyleAttributeToNode(&GUI.stylesheet, nodeP, NODE_PSEUDO(nodeP), PROPERTY_FLAG_PAD_TOP);
+    Stylesheet_ApplyStyleAttributeToNode(&GUI.stylesheet, nodeP, NODE_PSEUDO(nodeP), PROPERTY_FLAG_PAD_BOTTOM);
+    Stylesheet_ApplyStyleAttributeToNode(&GUI.stylesheet, nodeP, NODE_PSEUDO(nodeP), PROPERTY_FLAG_PAD_LEFT);
+    Stylesheet_ApplyStyleAttributeToNode(&GUI.stylesheet, nodeP, NODE_PSEUDO(nodeP), PROPERTY_FLAG_PAD_RIGHT);
+    SetNodeWindowRepaint(nodeP);
+}
+
+_EXPORT void NU_INHERIT_PADDING_TOP(NuNode* node)
+{
+    Node* nodeP = (Node*)node;
+    nodeP->overrideStyleFlags &= ~(PROPERTY_FLAG_PAD_TOP);
+    Stylesheet_ApplyStyleAttributeToNode(&GUI.stylesheet, nodeP, NODE_PSEUDO(nodeP), PROPERTY_FLAG_PAD_TOP);
+    SetNodeWindowRepaint(nodeP);
+}
+
+_EXPORT void NU_INHERIT_PADDING_BOTTOM(NuNode* node)
+{
+    Node* nodeP = (Node*)node;
+    nodeP->overrideStyleFlags &= ~(PROPERTY_FLAG_PAD_BOTTOM);
+    Stylesheet_ApplyStyleAttributeToNode(&GUI.stylesheet, nodeP, NODE_PSEUDO(nodeP), PROPERTY_FLAG_PAD_BOTTOM);
+    SetNodeWindowRepaint(nodeP);
+}
+
+_EXPORT void NU_INHERIT_PADDING_LEFT(NuNode* node)
+{
+    Node* nodeP = (Node*)node;
+    nodeP->overrideStyleFlags &= ~(PROPERTY_FLAG_PAD_LEFT);
+    Stylesheet_ApplyStyleAttributeToNode(&GUI.stylesheet, nodeP, NODE_PSEUDO(nodeP), PROPERTY_FLAG_PAD_LEFT);
+    SetNodeWindowRepaint(nodeP);
+}
+
+_EXPORT void NU_INHERIT_PADDING_RIGHT(NuNode* node)
+{
+    Node* nodeP = (Node*)node;
+    nodeP->overrideStyleFlags &= ~(PROPERTY_FLAG_PAD_RIGHT);
+    Stylesheet_ApplyStyleAttributeToNode(&GUI.stylesheet, nodeP, NODE_PSEUDO(nodeP), PROPERTY_FLAG_PAD_RIGHT);
+    SetNodeWindowRepaint(nodeP);
+}
+
+_EXPORT void NU_INHERIT_FONT(NuNode* node)
+{
+    Node* nodeP = (Node*)node;
+    nodeP->overrideStyleFlags &= ~(PROPERTY_FLAG_FONT);
+    Stylesheet_ApplyStyleAttributeToNode(&GUI.stylesheet, nodeP, NODE_PSEUDO(nodeP), PROPERTY_FLAG_FONT);
+    SetNodeWindowRepaint(nodeP);
+}
+
+_EXPORT void NU_INHERIT_BOX_SHADOW(NuNode* node)
+{
+    Node* nodeP = (Node*)node;
+    nodeP->overrideStyleFlags &= ~(PROPERTY_FLAG_BOX_SHADOW);
+    Stylesheet_ApplyStyleAttributeToNode(&GUI.stylesheet, nodeP, NODE_PSEUDO(nodeP), PROPERTY_FLAG_BOX_SHADOW);
+    SetNodeWindowRepaint(nodeP);
+}
+
+_EXPORT void NU_INHERIT_IMAGE_SOURCE(NuImage* imageNode)
+{
+    Node* nodeP = (Node*)imageNode;
+    nodeP->overrideStyleFlags &= ~(PROPERTY_FLAG_IMAGE); // no need to type check here -> stylesheet does that
+    Stylesheet_ApplyStyleAttributeToNode(&GUI.stylesheet, nodeP, NODE_PSEUDO(nodeP), PROPERTY_FLAG_IMAGE);
+    SetNodeWindowRepaint(nodeP);
+}
+
+_EXPORT void NU_INHERIT_IMAGE_WIDTH_DIM(NuImage* imageNode)
+{
+    Node* nodeP = (Node*)imageNode; // no need to type check here -> stylesheet does that
+    nodeP->overrideStyleFlags &= ~(PROPERTY_FLAG_IMAGE_WIDTH_DIM);
+    Stylesheet_ApplyStyleAttributeToNode(&GUI.stylesheet, nodeP, NODE_PSEUDO(nodeP), PROPERTY_FLAG_IMAGE_WIDTH_DIM);
+    SetNodeWindowRepaint(nodeP);
+}
+
+_EXPORT void NU_INHERIT_IMAGE_HEIGHT_DIM(NuImage* imageNode)
+{
+    Node* nodeP = (Node*)imageNode; // no need to type check here -> stylesheet does that
+    nodeP->overrideStyleFlags &= ~(PROPERTY_FLAG_IMAGE_HEIGHT_DIM);
+    Stylesheet_ApplyStyleAttributeToNode(&GUI.stylesheet, nodeP, NODE_PSEUDO(nodeP), PROPERTY_FLAG_IMAGE_HEIGHT_DIM);
+    SetNodeWindowRepaint(nodeP);
+}
+
+_EXPORT void NU_INHERIT_IMAGE_REPEAT(NuImage* imageNode)
+{
+    Node* nodeP = (Node*)imageNode; // no need to type check here -> stylesheet does that
+    nodeP->overrideStyleFlags &= ~(PROPERTY_FLAG_IMAGE_REPEAT);
+    Stylesheet_ApplyStyleAttributeToNode(&GUI.stylesheet, nodeP, NODE_PSEUDO(nodeP), PROPERTY_FLAG_IMAGE_REPEAT);
+    SetNodeWindowRepaint(nodeP);
+}
+
+_EXPORT void NU_INHERIT_IMAGE_FILTER(NuImage* imageNode)
+{
+    Node* nodeP = (Node*)imageNode; // no need to type check here -> stylesheet does that
+    nodeP->overrideStyleFlags &= ~(PROPERTY_FLAG_IMAGE_FILTER);
+    Stylesheet_ApplyStyleAttributeToNode(&GUI.stylesheet, nodeP, NODE_PSEUDO(nodeP), PROPERTY_FLAG_IMAGE_FILTER);
+    SetNodeWindowRepaint(nodeP);
+}
+
+
+// ------------------------------------
+// --- Node Type Specific Functions ---
+// ------------------------------------
 _EXPORT void NU_WINDOW_SET_TITLE(NuWindow* window, const char* string)
 {
     Node* nodeP = (Node*)(window);
@@ -990,36 +1932,6 @@ _EXPORT const char* NU_INPUT_GET_TEXT_CONTENT(const NuInput* input)
     return textInput->buffer;
 }
 
-_EXPORT void NU_SHIFT_NODE_IN_PARENT(NuNode* node, int index)
-{
-    Node* nodeP = (Node*)(node);
-    TreeShiftNodeInParent(&GUI.tree, nodeP, index);
-    // work out the repaint
-}
-
-_EXPORT void NU_REPARENT_NODE(NuNode* node, Node* newParent)
-{
-    Node* nodeP = (Node*)(node);
-    Node* newParentP = (Node*)(newParent);
-    TreeReparentNode(&GUI.tree, nodeP, newParentP);
-    // work out the repaint
-}
-
-_EXPORT void NU_HIDE(NuNode* node)
-{
-    Node* nodeP = (Node*)(node);
-    nodeP->layoutFlags |= HIDDEN;
-    nodeP->overrideStyleFlags |= PROPERTY_FLAG_HIDDEN;
-    SetNodeWindowRepaint(nodeP);
-}
-
-_EXPORT void NU_SHOW(NuNode* node)
-{
-    Node* nodeP = (Node*)(node);
-    nodeP->layoutFlags &= ~HIDDEN;
-    nodeP->overrideStyleFlags |= PROPERTY_FLAG_HIDDEN;
-    SetNodeWindowRepaint(nodeP);
-}
 
 // ----------------------------
 // --- Node Query Functions ---
@@ -1064,29 +1976,6 @@ _EXPORT void NU_GROW_NONE(NuNode* node)
     SetNodeWindowRepaint(nodeP);
 }
 
-_EXPORT void NU_GROW_ENABLE_STYLESHEET(NuNode* node)
-{
-    Node* nodeP = (Node*)(node);
-    nodeP->overrideStyleFlags &= ~PROPERTY_FLAG_GROW;
-    SetNodeWindowRepaint(nodeP);
-}
-
-_EXPORT void NU_BACKGROUND_VISIBILITY_SHOWN(NuNode* node)
-{
-    Node* nodeP = (Node*)(node);
-    nodeP->layoutFlags &= ~HIDE_BACKGROUND;
-    nodeP->overrideStyleFlags |= PROPERTY_FLAG_HIDE_BACKGROUND;
-    SetNodeWindowRepaint(nodeP);
-}
-
-_EXPORT void NU_BACKGROUND_VISIBILITY_HIDDEN(NuNode* node)
-{
-    Node* nodeP = (Node*)(node);
-    nodeP->layoutFlags |= HIDE_BACKGROUND;
-    nodeP->overrideStyleFlags |= PROPERTY_FLAG_HIDE_BACKGROUND;
-    SetNodeWindowRepaint(nodeP);
-}
-
 _EXPORT int NU_DOES_DESCEND(const NuNode* node, NuNode* ancestor)
 {
     if (node == NULL || ancestor == NULL) return 0;
@@ -1098,14 +1987,6 @@ _EXPORT int NU_DOES_DESCEND(const NuNode* node, NuNode* ancestor)
         currP = currP->parent;
     }
     return 0;
-}
-
-
-_EXPORT void NU_BACKGROUND_VISIBILITY_ENABLE_STYLESHEET(NuNode* node)
-{
-    Node* nodeP = (Node*)(node);
-    nodeP->overrideStyleFlags &= ~PROPERTY_FLAG_HIDE_BACKGROUND;
-    SetNodeWindowRepaint(nodeP);
 }
 
 
@@ -1133,90 +2014,6 @@ _EXPORT NuNode* NU_NODE_WITH_ID(const char* id)
         return (NuNode*)(node);
     }
     return NULL;
-}
-
-_EXPORT NuNodelist NU_NODES_WITH_CLASS(const char* class)
-{
-    NU_Nodelist_Internal result;
-    NU_Nodelist_Init(&result, 8);
-
-    int* indexGet = LinearStringmap_Get(&GUI.stylesheet.classIndexMap, class);
-    if (!indexGet) return result.nodelist;
-
-    DepthFirstSearch dfs = DepthFirstSearch_Create(GUI.tree.root);
-    Node* node;
-    while(DepthFirstSearch_Next(&dfs, &node)) {
-        if (node->classStyleIndex == *indexGet) {
-            NU_Nodelist_Push(&result, (NuNode*)(node));
-        }
-    }
-    DepthFirstSearch_Free(&dfs);
-    return result.nodelist;
-}
-
-_EXPORT NuNodelist NU_NODES_WITH_TYPE(const uint8 type)
-{
-    NU_Nodelist_Internal result;
-    NU_Nodelist_Init(&result, 8);
-    DepthFirstSearch dfs = DepthFirstSearch_Create(GUI.tree.root);
-    Node* node;
-    while(DepthFirstSearch_Next(&dfs, &node)) {
-        if (node->type == type) {
-            NU_Nodelist_Push(&result, (NuNode*)(node));
-        }
-    }
-    DepthFirstSearch_Free(&dfs);
-    return result.nodelist;
-}
-
-_EXPORT NuNodelist NU_DESCENDENTS_WITH_CLASS(const NuNode* node, const char* class)
-{
-
-    NU_Nodelist_Internal result;
-    NU_Nodelist_Init(&result, 8);
-
-    int* indexGet = LinearStringmap_Get(&GUI.stylesheet.classIndexMap, class);
-    if (!indexGet) return result.nodelist;
-
-    Node* nodeP = (Node*)(node);
-    DepthFirstSearch dfs = DepthFirstSearch_Create(nodeP);
-    Node* currNode;
-    while(DepthFirstSearch_Next(&dfs, &currNode)) {
-        if (currNode->classStyleIndex == *indexGet) {
-            NU_Nodelist_Push(&result, (NuNode*)(currNode));
-        }
-    }
-    DepthFirstSearch_Free(&dfs);
-    return result.nodelist;
-}
-
-_EXPORT NuNodelist NU_DESCENDENTS_WITH_TYPE(const NuNode* node, uint8 type)
-{
-    Node* nodeP = (Node*)(node);
-    NU_Nodelist_Internal result;
-    NU_Nodelist_Init(&result, 8);
-    DepthFirstSearch dfs = DepthFirstSearch_Create(nodeP);
-    Node* currNode;
-    while(DepthFirstSearch_Next(&dfs, &currNode)) {
-        if (currNode->type == type) {
-            NU_Nodelist_Push(&result, (NuNode*)(currNode));
-        }
-    }
-    DepthFirstSearch_Free(&dfs);
-    return result.nodelist;
-}
-
-_EXPORT NuNodelist NU_CHILDREN(const NuNode* node)
-{
-    Node* nodeP = (Node*)(node);
-    NU_Nodelist_Internal result;
-    NU_Nodelist_Init(&result, nodeP->childCount);
-    Node* child = nodeP->firstChild;
-    while(child) {
-        NU_Nodelist_Push(&result, (NuNode*)(child));
-        child = child->nextSibling; // move to the next child
-    }
-    return result.nodelist;
 }
 
 _EXPORT NuNode* NU_FIRST_DESCENDENT_WITH_CLASS(const NuNode* node, const char* class)
@@ -1251,12 +2048,6 @@ _EXPORT NuNode* NU_FIRST_DESCENDENT_WITH_TYPE(const NuNode* node, uint8 type)
         }
     }
     return result;
-}
-
-_EXPORT void NU_NODELIST_FREE(NuNodelist* nodelist)
-{
-    free(nodelist->nodes);
-    nodelist->count = 0;
 }
 
 // --------------------------------------
@@ -1752,7 +2543,6 @@ _EXPORT void NU_STYLE_BORDER_HAIRLINE(int styleID)
     GUI.reapplyStylesheet |= (Stylesheet_IsNotClassStyle(styleID) || item->referenceCount > 0);
 }
 
-
 _EXPORT void NU_STYLE_BORDER_TOP(int styleID, uint8 value)
 {
     StyleItem* item = Array_Get(&GUI.stylesheet.items, styleID);
@@ -1771,7 +2561,6 @@ _EXPORT void NU_STYLE_BORDER_TOP_HAIRLINE(int styleID)
     GUI.reapplyStylesheet |= (Stylesheet_IsNotClassStyle(styleID) || item->referenceCount > 0);
 }
 
-
 _EXPORT void NU_STYLE_BORDER_BOTTOM(int styleID, uint8 value)
 {
     StyleItem* item = Array_Get(&GUI.stylesheet.items, styleID);
@@ -1789,7 +2578,6 @@ _EXPORT void NU_STYLE_BORDER_BOTTOM_HAIRLINE(int styleID)
     item->borderHairlineFlags |= BORDER_BOTTOM_HAIRLINE;      // FIXED: was BORDER_TOP_HAIRLINE
     GUI.reapplyStylesheet |= (Stylesheet_IsNotClassStyle(styleID) || item->referenceCount > 0);
 }
-
 
 _EXPORT void NU_STYLE_BORDER_LEFT(int styleID, uint8 value)
 {
@@ -2100,7 +2888,6 @@ _EXPORT int NU_FRAME_TYPE_STYLE()        { return Stylesheet_TagStyleItemIndex(N
 _EXPORT int NU_FRAME_TYPE_HOVER_STYLE()  { return Stylesheet_TagStyleItemIndex(NU_TYPE_FRAME, PSEUDO_HOVER); }
 _EXPORT int NU_FRAME_TYPE_PRESS_STYLE()  { return Stylesheet_TagStyleItemIndex(NU_TYPE_FRAME, PSEUDO_PRESS); }
 
-
 _EXPORT void NU_SET_CLASS(NuNode* node, const char* class)
 {
     Node* nodeP = (Node*)(node);
@@ -2120,15 +2907,7 @@ _EXPORT void NU_SET_CLASS(NuNode* node, const char* class)
         nodeP->classStyleIndex = *styleIndexGet;
 
         // Update styling
-        if (nodeP == GUI.scroll_mouse_down_node) {
-            Stylesheet_ApplyStyleToNode(&GUI.stylesheet, nodeP, PSEUDO_PRESS);
-        } else if (nodeP == GUI.hovered_node) {
-            Stylesheet_ApplyStyleToNode(&GUI.stylesheet, nodeP, PSEUDO_HOVER);
-        } else if (nodeP == GUI.focused_node) {
-            Stylesheet_ApplyStyleToNode(&GUI.stylesheet, nodeP, PSEUDO_FOCUS);
-        } else {
-            Stylesheet_ApplyStyleToNode(&GUI.stylesheet, nodeP, PSEUDO_NONE);
-        }
+        Stylesheet_ApplyStyleToNode(&GUI.stylesheet, nodeP, NODE_PSEUDO(nodeP));
         SetNodeWindowRepaint(nodeP);
     }
 }
@@ -2173,25 +2952,6 @@ _EXPORT bool NU_UNLOAD_IMAGE(const char* filepath)
 {
     int imageHandle = ImageResourceManager_LoadImage(&GUI.imageResourceManager, &GUI.displayManager, filepath);
     return ImageResourceManager_FreeImage(&GUI.imageResourceManager, &GUI.displayManager, imageHandle);
-}
-
-// _EXPORT int NU_LOAD_IMAGE(const char* filepath)
-// {
-//     int imageHandle = ImageResourceManager_ImageHandleFromFilepath(&GUI.imageResourceManager, filepath);
-//     if (imageHandle == 0) {
-//         imageHandle = ImageResourceManager_LoadImage(&GUI.imageResourceManager, &GUI.displayManager, filepath);
-//     }
-//     return imageHandle;
-// }
-
-_EXPORT void NU_BIND_EVENT(NuNode* node, NuEventType eventType, NU_EventCallback callback, void* args, int widgetID)
-{
-    EventSystem_BindEvent((Node*)(node), args, callback, eventType, widgetID);
-}
-
-_EXPORT void NU_UNBIND_EVENT(NuNode* node, NuEventType eventType)
-{
-    EventSystem_UnbindEvent((Node*)(node), eventType);
 }
 
 _EXPORT int NU_WIDGET(NuNode* widgetRoot,

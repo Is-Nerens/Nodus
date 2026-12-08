@@ -4,7 +4,6 @@
 #include <stdio.h>
 #include "nu_node.h"
 #include "nu_node_alloc.h"
-#include "nu_nodelist.h"
 #include "nu_tree_partition.h"
 #include "nu_tree_traversal.h"
 

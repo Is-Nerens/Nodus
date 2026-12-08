@@ -8,6 +8,15 @@
 #define STYLE_APPLY_LAYOUT_FLAG(prop, layout_mask) if (propertiesToApplyFlags & (prop)) node->layoutFlags = (node->layoutFlags & ~(layout_mask)) | (item->layoutFlags & (layout_mask))
 #define STYLE_SHOULD_APPLY_TO_NODE(mask) (propertiesToApplyFlags & (mask))
 
+StylePseudoClass NODE_PSEUDO(Node* node)
+{
+    StylePseudoClass pseudo = PSEUDO_NONE;
+    if (node == GUI.hovered_node && node != GUI.mouse_down_node && node != GUI.focused_node) pseudo = PSEUDO_HOVER;
+    else if (node == GUI.mouse_down_node && node != GUI.focused_node) pseudo = PSEUDO_PRESS;
+    else if (node == GUI.focused_node) pseudo = PSEUDO_FOCUS;
+    return pseudo;
+}
+
 // This should be optimised (branchless)
 static void Stylesheet_ApplyStyleItemToNode(StyleItem* item, Node* node)
 {
@@ -161,6 +170,187 @@ static void Stylesheet_ApplyStyleItemToNode(StyleItem* item, Node* node)
     }
 }
 
+static void Stylesheet_ApplyStyleItemAttributeToNode(StyleItem* item, Node* node, uint64 propertyFlag)
+{
+    // If item does not have the property -> return
+    if (!(item->propertyFlags & propertyFlag)) return;
+
+    switch(propertyFlag) {
+        case PROPERTY_FLAG_LAYOUT_DIR:
+            node->layoutFlags = (node->layoutFlags & ~LAYOUT_VERTICAL) | (item->layoutFlags & LAYOUT_VERTICAL);
+            break;
+
+        case PROPERTY_FLAG_GROW:
+            node->layoutFlags = (node->layoutFlags & ~(GROW_HORIZONTAL | GROW_VERTICAL)) | (item->layoutFlags & (GROW_HORIZONTAL | GROW_VERTICAL));
+            break;
+
+        case PROPERTY_FLAG_VERTICAL_SCROLL:
+            node->layoutFlags = (node->layoutFlags & ~(OVERFLOW_VERTICAL_SCROLL | OVERFLOW_VERTICAL_SCROLL_OVERLAY | OVERFLOW_VERTICAL_HIDDEN)) | (item->layoutFlags & (OVERFLOW_VERTICAL_SCROLL | OVERFLOW_VERTICAL_SCROLL_OVERLAY | OVERFLOW_VERTICAL_HIDDEN));
+            break;
+
+        case PROPERTY_FLAG_HORIZONTAL_SCROLL:
+            node->layoutFlags = (node->layoutFlags & ~(OVERFLOW_HORIZONTAL_SCROLL | OVERFLOW_HORIZONTAL_SCROLL_OVERLAY | OVERFLOW_HORIZONTAL_HIDDEN)) | (item->layoutFlags & (OVERFLOW_HORIZONTAL_SCROLL | OVERFLOW_HORIZONTAL_SCROLL_OVERLAY | OVERFLOW_HORIZONTAL_HIDDEN));
+            break;
+
+        case PROPERTY_FLAG_POSITION_ABSOLUTE:
+            node->layoutFlags = (node->layoutFlags & ~POSITION_ABSOLUTE) | (item->layoutFlags & POSITION_ABSOLUTE);
+            break;
+
+        case PROPERTY_FLAG_HIDDEN:
+            node->layoutFlags = (node->layoutFlags & ~HIDDEN) | (item->layoutFlags & HIDDEN);
+            break;
+
+        case PROPERTY_FLAG_IGNORE_MOUSE:
+            node->layoutFlags = (node->layoutFlags & ~IGNORE_MOUSE) | (item->layoutFlags & IGNORE_MOUSE);
+            break;
+
+        case PROPERTY_FLAG_HIDE_BACKGROUND:
+            node->layoutFlags = (node->layoutFlags & ~HIDE_BACKGROUND) | (item->layoutFlags & HIDE_BACKGROUND);
+            break;
+        case PROPERTY_FLAG_GAP:
+            node->base.gap = item->gap;
+            break;
+        case PROPERTY_FLAG_PREFERRED_WIDTH:
+            node->base.preferredWidth = item->preferredWidth;
+            break;
+        case PROPERTY_FLAG_MIN_WIDTH:
+            node->base.minWidth = item->minWidth;
+            break;
+        case PROPERTY_FLAG_MAX_WIDTH:
+            node->base.maxWidth = item->maxWidth;
+            break;
+        case PROPERTY_FLAG_PREFERRED_HEIGHT:
+            node->base.preferredHeight = item->preferredHeight;
+            break;
+        case PROPERTY_FLAG_MIN_HEIGHT:
+            node->base.minHeight = item->minHeight;
+            break;
+        case PROPERTY_FLAG_MAX_HEIGHT:
+            node->base.maxHeight = item->maxHeight;
+            break;
+        case PROPERTY_FLAG_ALIGN_H:
+            node->horizontalAlignment = item->horizontalAlignment;
+            break;
+        case PROPERTY_FLAG_ALIGN_V:
+            node->verticalAlignment = item->verticalAlignment;
+            break;
+        case PROPERTY_FLAG_TEXT_ALIGN_H:
+            node->horizontalTextAlignment = item->horizontalTextAlignment;
+            break;
+        case PROPERTY_FLAG_TEXT_ALIGN_V:
+            node->verticalTextAlignment = item->verticalTextAlignment;
+            break;
+        case PROPERTY_FLAG_LEFT:
+            node->base.left = item->left;
+            break;
+        case PROPERTY_FLAG_RIGHT:
+            node->base.right = item->right;
+            break;
+        case PROPERTY_FLAG_TOP:
+            node->base.top = item->top;
+            break;
+        case PROPERTY_FLAG_BOTTOM:
+            node->base.bottom = item->bottom;
+            break;
+        case PROPERTY_FLAG_BACKGROUND:
+            node->base.backgroundR = item->backgroundR;
+            node->base.backgroundG = item->backgroundG;
+            node->base.backgroundB = item->backgroundB;
+            node->layoutFlags &= ~(HIDE_BACKGROUND * (!(node->overrideStyleFlags & PROPERTY_FLAG_HIDE_BACKGROUND) && !(item->propertyFlags & PROPERTY_FLAG_HIDE_BACKGROUND)));
+            break;
+        case PROPERTY_FLAG_BORDER_COLOUR:
+            node->base.borderR = item->borderR;
+            node->base.borderG = item->borderG;
+            node->base.borderB = item->borderB;
+            break;
+        case PROPERTY_FLAG_TEXT_COLOUR:
+            if (NODE_CAN_HAVE_TEXT_CONTENT(node)) {
+                node->textR = item->textR;
+                node->textG = item->textG;
+                node->textB = item->textB;
+            }
+            break;
+        case PROPERTY_FLAG_BORDER_TOP:
+            node->base.borderTop = item->borderTop;
+            node->base.borderHairlineFlags = (node->base.borderHairlineFlags & ~BORDER_TOP_HAIRLINE) | (item->borderHairlineFlags & BORDER_TOP_HAIRLINE);
+            break;
+
+        case PROPERTY_FLAG_BORDER_BOTTOM:
+            node->base.borderBottom = item->borderBottom;
+            node->base.borderHairlineFlags = (node->base.borderHairlineFlags & ~BORDER_BOTTOM_HAIRLINE) | (item->borderHairlineFlags & BORDER_BOTTOM_HAIRLINE);
+            break;
+        case PROPERTY_FLAG_BORDER_LEFT:
+            node->base.borderLeft = item->borderLeft;
+            node->base.borderHairlineFlags = (node->base.borderHairlineFlags & ~BORDER_LEFT_HAIRLINE) | (item->borderHairlineFlags & BORDER_LEFT_HAIRLINE);
+            break;
+        case PROPERTY_FLAG_BORDER_RIGHT:
+            node->base.borderRight = item->borderRight;
+            node->base.borderHairlineFlags = (node->base.borderHairlineFlags & ~BORDER_RIGHT_HAIRLINE) | (item->borderHairlineFlags & BORDER_RIGHT_HAIRLINE);
+            break;
+        case PROPERTY_FLAG_BORDER_RADIUS_TL:
+            node->base.borderRadiusTl = item->borderRadiusTl;
+            break;
+        case PROPERTY_FLAG_BORDER_RADIUS_TR:
+            node->base.borderRadiusTr = item->borderRadiusTr;
+            break;
+        case PROPERTY_FLAG_BORDER_RADIUS_BL:
+            node->base.borderRadiusBl = item->borderRadiusBl;
+            break;
+        case PROPERTY_FLAG_BORDER_RADIUS_BR:
+            node->base.borderRadiusBr = item->borderRadiusBr;
+            break;
+        case PROPERTY_FLAG_PAD_TOP:
+            node->base.padTop = item->padTop;
+            break;
+        case PROPERTY_FLAG_PAD_BOTTOM:
+            node->base.padBottom = item->padBottom;
+            break;
+        case PROPERTY_FLAG_PAD_LEFT:
+            node->base.padLeft = item->padLeft;
+            break;
+        case PROPERTY_FLAG_PAD_RIGHT:
+            node->base.padRight = item->padRight;
+            break;
+        case PROPERTY_FLAG_BOX_SHADOW:
+            if (item->layoutFlags & BOX_SHADOW) {
+                node->base.boxShadowOffsetX = item->boxShadowOffsetX;
+                node->base.boxShadowOffsetY = item->boxShadowOffsetY;
+                node->base.boxShadowBlur = item->boxShadowBlur;
+                node->base.boxShadowSpread = item->boxShadowSpread;
+                node->base.boxShadowR = item->boxShadowR;
+                node->base.boxShadowG = item->boxShadowG;
+                node->base.boxShadowB = item->boxShadowB;
+                node->base.boxShadowA = item->boxShadowA;
+            }
+            node->layoutFlags = (node->layoutFlags & ~BOX_SHADOW) | (item->layoutFlags & BOX_SHADOW);
+            break;
+        case PROPERTY_FLAG_IMAGE:
+            if (node->type == NU_TYPE_IMAGE) node->special.image.imageHandle = item->imageHandle;
+            break;
+        case PROPERTY_FLAG_IMAGE_WIDTH_DIM:
+            if (node->type == NU_TYPE_IMAGE) node->special.image.widthDimType = item->imageWidthDimType;
+            break;
+        case PROPERTY_FLAG_IMAGE_HEIGHT_DIM:
+            if (node->type == NU_TYPE_IMAGE) node->special.image.heightDimType = item->imageHeightDimType;
+            break;
+        case PROPERTY_FLAG_IMAGE_FILTER:
+            if (node->type == NU_TYPE_IMAGE) node->special.image.filter = item->imageFilter;
+            break;
+        case PROPERTY_FLAG_IMAGE_REPEAT:
+            if (node->type == NU_TYPE_IMAGE) node->special.image.repeat = item->imageRepeat;
+            break;
+        case PROPERTY_FLAG_INPUT_TYPE:
+            if (node->type == NU_TYPE_INPUT) {
+                TextInput* textInput = Container_Get(&GUI.textInputs, node->special.input.textInputHandle);
+                textInput->type = item->inputType;
+            }
+            break;
+        case PROPERTY_FLAG_FONT:
+            node->fontIdx = item->fontIdx;
+            break;
+    }
+}
+
 void Stylesheet_ApplyStyleToNode(Stylesheet* ss, Node* node, StylePseudoClass pseudo)
 {
     // Get containing screen width
@@ -268,7 +458,7 @@ void Stylesheet_ApplyStyleToNode(Stylesheet* ss, Node* node, StylePseudoClass ps
     }
 }
 
-void Stylesheet_ApplyUpdatedStylesToNode(Stylesheet* ss, Node* node, StylePseudoClass pseudo)
+void Stylesheet_ApplyStyleAttributeToNode(Stylesheet* ss, Node* node, StylePseudoClass pseudo, uint64 propertyFlag)
 {
     // Get the style items
     StyleItem* defaultItem = Array_Get(&ss->items, 0);
@@ -298,23 +488,13 @@ void Stylesheet_ApplyUpdatedStylesToNode(Stylesheet* ss, Node* node, StylePseudo
         if (classPseudoIndex != -1) classPseudoItem = Array_Get(&ss->items, classPseudoIndex);
     }
 
-    // This can only be used if i find a way to reset the value post
-    // reapply
-    // bool anyUpdated = false;
-    // anyUpdated |= (defaultItem && defaultItem->updated);
-    // anyUpdated |= (tagItem && tagItem->updated);
-    // anyUpdated |= (tagPseudoItem && tagPseudoItem->updated);
-    // anyUpdated |= (classItem && classItem->updated);
-    // anyUpdated |= (classPseudoItem && classPseudoItem->updated);
+    // Apply style item attibutes in order
+    Stylesheet_ApplyStyleItemAttributeToNode(defaultItem, node, propertyFlag);
+    if (tagItem) Stylesheet_ApplyStyleItemAttributeToNode(tagItem, node, propertyFlag);
+    if (classItem) Stylesheet_ApplyStyleItemAttributeToNode(classItem, node, propertyFlag);
+    if (tagPseudoItem) Stylesheet_ApplyStyleItemAttributeToNode(tagPseudoItem, node, propertyFlag);
+    if (classPseudoItem) Stylesheet_ApplyStyleItemAttributeToNode(classPseudoItem, node, propertyFlag);
 
-    // if (anyUpdated == false) return;
-
-    // Apply style items in order
-    Stylesheet_ApplyStyleItemToNode(defaultItem, node);
-    if (tagItem) Stylesheet_ApplyStyleItemToNode(tagItem, node);
-    if (classItem) Stylesheet_ApplyStyleItemToNode(classItem, node);
-    if (tagPseudoItem) Stylesheet_ApplyStyleItemToNode(tagPseudoItem, node);
-    if (classPseudoItem) Stylesheet_ApplyStyleItemToNode(classPseudoItem, node);
 }
 
 int Stylesheet_FontLoaderThread(void* data)
@@ -367,49 +547,53 @@ int NU_Internal_Apply_Stylesheet(Stylesheet* stylesheet, Node* root)
 
 
 
-// -------------------------------------
-// --- Parellelised Stylesheet Apply ---
-// -------------------------------------
-struct StylesheetPartitionApplyJob {
-    Stylesheet* ss;
-    Node* node;
-};
 
-static void ApplyStylesDFS(Stylesheet* stylesheet, Node* node)
-{
-    Stylesheet_ApplyStyleToNode(stylesheet, node, PSEUDO_NONE);
-    Node* child = node->firstChild;
-    while (child) {
-        Node* next = child->nextSibling;
-        if (child->isPartitionRoot) { child = next; continue; } // Subtree belongs to another partition
-        ApplyStylesDFS(stylesheet, child);
-        child = next;
-    }
-}
 
-static int Stylesheet_ApplyToPartition(void* args) {
-    struct StylesheetPartitionApplyJob* data = args;
-    ApplyStylesDFS(data->ss, data->node);
-    return 1;
-}
 
-int NU_Internal_Apply_Stylesheet_Parallel(Stylesheet* stylesheet, ThreadPool* threadpool)
-{
-    TreePartitioner part;
-    TreePartitioner_Partition(&part, GUI.tree.root, TREE_PARTITION_MAX);
-    struct StylesheetPartitionApplyJob jobs[TREE_PARTITION_MAX];
-    int jobCount = 0;
-    Node* node;
-    while ((node = TreePartitioner_GetNextPartition(&part, TREE_PARTITION_TRAVERSE_DIRECTION_NONE)) != NULL) {
-        jobs[jobCount].ss = stylesheet;
-        jobs[jobCount].node = node;
-        ThreadPool_Submit(threadpool, Stylesheet_ApplyToPartition, &jobs[jobCount]);
-        jobCount++;
-    }
-    ThreadPool_Wait(threadpool);
 
-    // Create fonts as needed
-    Stylesheet_CreateUncreatedFonts(stylesheet);
+// ------------------------------------------------
+// --- Parellelised Stylesheet Apply (NOT USED) ---
+// ------------------------------------------------
+// struct StylesheetPartitionApplyJob {
+//     Stylesheet* ss;
+//     Node* node;
+// };
 
-    return 1;
-}
+// static void ApplyStylesDFS(Stylesheet* stylesheet, Node* node)
+// {
+//     Stylesheet_ApplyStyleToNode(stylesheet, node, PSEUDO_NONE);
+//     Node* child = node->firstChild;
+//     while (child) {
+//         Node* next = child->nextSibling;
+//         if (child->isPartitionRoot) { child = next; continue; } // Subtree belongs to another partition
+//         ApplyStylesDFS(stylesheet, child);
+//         child = next;
+//     }
+// }
+
+// static int Stylesheet_ApplyToPartition(void* args) {
+//     struct StylesheetPartitionApplyJob* data = args;
+//     ApplyStylesDFS(data->ss, data->node);
+//     return 1;
+// }
+
+// int NU_Internal_Apply_Stylesheet_Parallel(Stylesheet* stylesheet, ThreadPool* threadpool)
+// {
+//     TreePartitioner part;
+//     TreePartitioner_Partition(&part, GUI.tree.root, TREE_PARTITION_MAX);
+//     struct StylesheetPartitionApplyJob jobs[TREE_PARTITION_MAX];
+//     int jobCount = 0;
+//     Node* node;
+//     while ((node = TreePartitioner_GetNextPartition(&part, TREE_PARTITION_TRAVERSE_DIRECTION_NONE)) != NULL) {
+//         jobs[jobCount].ss = stylesheet;
+//         jobs[jobCount].node = node;
+//         ThreadPool_Submit(threadpool, Stylesheet_ApplyToPartition, &jobs[jobCount]);
+//         jobCount++;
+//     }
+//     ThreadPool_Wait(threadpool);
+
+//     // Create fonts as needed
+//     Stylesheet_CreateUncreatedFonts(stylesheet);
+
+//     return 1;
+// }

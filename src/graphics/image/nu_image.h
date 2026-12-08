@@ -25,7 +25,7 @@ int ImageResource_Create(
     imageResource->currentLayout = VK_IMAGE_LAYOUT_UNDEFINED;
     imageResource->width = (uint16)width;
     imageResource->height = (uint16)height;
-    const VkFormat format        = VK_FORMAT_R8G8B8A8_SRGB;
+    const VkFormat format        = VK_FORMAT_R8G8B8A8_UNORM;
     const VkDeviceSize imageSize = (VkDeviceSize)width * height * 4;
     VkBuffer stagingBuffer       = VK_NULL_HANDLE;
     VkDeviceMemory stagingMemory = VK_NULL_HANDLE;

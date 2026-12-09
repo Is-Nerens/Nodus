@@ -3,6 +3,11 @@
 #include <string.h>
 #include "nu_font.h"
 
+typedef struct TextDimensions {
+    float width;
+    float height;
+} TextDimensions;
+
 uint32 NextUTF8Codepoint(const char* string, int* byteIndex)
 {
     unsigned char* p = (unsigned char*)string + *byteIndex;
@@ -143,16 +148,18 @@ float NU_Calculate_Text_Min_Wrap_Width(Font* font, const char* string)
     return result;
 }
 
-float NU_Calculate_FreeText_Height_From_Wrap_Width(Font* font, const char* string, float width)
+TextDimensions NU_CalculateWrappedTextDimensions(Font* font, const char* string, float wrapWidth)
 {
-    if (string[0] == '\0') return 0.0f;
-
+    TextDimensions dims = {0};
+    if (string[0] == '\0') return dims;
+    if (wrapWidth <= 0.0f) wrapWidth = 1e20f;   // guard, as in the render fns
 
     float penX = 0.0f;
     int wraps = 0;
     int byteIndex = 0;
     uint32 codepoint;
     uint32 lastCodepoint = 0;
+    float maxPenX = 0.0f;          // advance width of the widest line
 
     while ((codepoint = NextUTF8Codepoint(string, &byteIndex)) != 0)
     {
@@ -161,7 +168,6 @@ float NU_Calculate_FreeText_Height_From_Wrap_Width(Font* font, const char* strin
         int is_space = (codepoint == ' ' || codepoint == '\t');
         if (is_space)
         {
-            // Calculate space advancement
             Glyph* spaceGlyph = Font_GetGlyph(font, codepoint);
             float spaceAdvance = spaceGlyph->advance;
             if (lastCodepoint != 0) {
@@ -169,7 +175,6 @@ float NU_Calculate_FreeText_Height_From_Wrap_Width(Font* font, const char* strin
                 spaceAdvance += Font_GetKerning(font, preSpaceGlyph->index, spaceGlyph->index);
             }
 
-            // Calculate width of next word
             float nextWordWidth = 0.0f;
             int j = byteIndex;
             uint32 jCodepoint;
@@ -178,23 +183,16 @@ float NU_Calculate_FreeText_Height_From_Wrap_Width(Font* font, const char* strin
             {
                 Glyph* glyph = Font_GetGlyph(font, jCodepoint);
                 nextWordWidth += glyph->advance;
-
-                // Add kerning
                 if (jPrevCodepoint != 0) {
                     Glyph* prevGlyph = Font_GetGlyph(font, jPrevCodepoint);
                     nextWordWidth += Font_GetKerning(font, prevGlyph->index, glyph->index);
                 }
-
                 jPrevCodepoint = jCodepoint;
             }
-            if (jPrevCodepoint != 0) { // Subtract space after last glyph in next word
-                Glyph* jLastGlyph = Font_GetGlyph(font, jPrevCodepoint);
-                nextWordWidth -= jLastGlyph->advance;
-            }
 
-            // If next word overflows width -> wrap onto new line
-            if (penX + spaceAdvance + nextWordWidth > width)
+            if (penX + spaceAdvance + nextWordWidth > wrapWidth)
             {
+                if (penX > maxPenX) maxPenX = penX;
                 penX = 0.0f;
                 lastCodepoint = 0;
                 wraps++;
@@ -205,17 +203,15 @@ float NU_Calculate_FreeText_Height_From_Wrap_Width(Font* font, const char* strin
             }
         }
         else if (codepoint == '\n') {
+            if (penX > maxPenX) maxPenX = penX;
             penX = 0.0f;
             lastCodepoint = 0;
             wraps++;
         }
-        // Inside a word
         else
         {
             Glyph* glyph = Font_GetGlyph(font, codepoint);
             penX += glyph->advance;
-
-            // Add kerning
             if (lastCodepoint != 0) {
                 Glyph* prevGlyph = Font_GetGlyph(font, lastCodepoint);
                 penX += Font_GetKerning(font, prevGlyph->index, glyph->index);
@@ -225,7 +221,11 @@ float NU_Calculate_FreeText_Height_From_Wrap_Width(Font* font, const char* strin
         lastCodepoint = codepoint;
     }
 
-    return (wraps + 1) * font->line_height;
+    if (penX > maxPenX) maxPenX = penX;
+
+    dims.width = maxPenX;
+    dims.height = (wraps + 1) * font->line_height;
+    return dims;
 }
 
 float NU_Calculate_LText_Height_From_Wrap_Width(Font* font, const char* string, size_t stringLen, float width)
@@ -271,10 +271,6 @@ float NU_Calculate_LText_Height_From_Wrap_Width(Font* font, const char* string, 
                 }
 
                 jPrevCodepoint = jCodepoint;
-            }
-            if (jPrevCodepoint != 0) { // Subtract space after last glyph in next word
-                Glyph* jLastGlyph = Font_GetGlyph(font, jPrevCodepoint);
-                nextWordWidth -= jLastGlyph->advance;
             }
 
             // If next word overflows width -> wrap onto new line
@@ -423,10 +419,6 @@ void NU_Generate_Text_Renderdata(
 
                 jPrevCodepoint = jCodepoint;
             }
-            if (jPrevCodepoint != 0) { // Subtract space after last glyph in next word
-                Glyph* jLastGlyph = Font_GetGlyph(font, jPrevCodepoint);
-                nextWordWidth -= jLastGlyph->advance;
-            }
 
             // If next word overflows width -> wrap onto new line
             if (penX - x + spaceAdvance + nextWordWidth > maxWidth)
@@ -548,10 +540,6 @@ void NU_Generate_LText_Renderdata(
                 }
 
                 jPrevCodepoint = jCodepoint;
-            }
-            if (jPrevCodepoint != 0) { // Subtract space after last glyph in next word
-                Glyph* jLastGlyph = Font_GetGlyph(font, jPrevCodepoint);
-                nextWordWidth -= jLastGlyph->advance;
             }
 
             // If next word overflows width -> wrap onto new line

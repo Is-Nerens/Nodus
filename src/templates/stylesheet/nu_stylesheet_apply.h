@@ -26,28 +26,38 @@ static void Stylesheet_ApplyStyleItemToNode(StyleItem* item, Node* node)
     STYLE_APPLY_LAYOUT_FLAG(PROPERTY_FLAG_LAYOUT_DIR, LAYOUT_VERTICAL);
     STYLE_APPLY_LAYOUT_FLAG(PROPERTY_FLAG_GROW, GROW_HORIZONTAL);
     STYLE_APPLY_LAYOUT_FLAG(PROPERTY_FLAG_GROW, GROW_VERTICAL);
-    STYLE_APPLY_LAYOUT_FLAG(PROPERTY_FLAG_VERTICAL_SCROLL, OVERFLOW_VERTICAL_SCROLL);     // Overflow vertical scroll (or not)
-    STYLE_APPLY_LAYOUT_FLAG(PROPERTY_FLAG_HORIZONTAL_SCROLL, OVERFLOW_HORIZONTAL_SCROLL); // Overflow horizontal scroll (or not)
     STYLE_APPLY_LAYOUT_FLAG(PROPERTY_FLAG_POSITION_ABSOLUTE, POSITION_ABSOLUTE);          // Absolute positioning (or not)
     STYLE_APPLY_LAYOUT_FLAG(PROPERTY_FLAG_HIDDEN, HIDDEN);                                // Hidden or not
     STYLE_APPLY_LAYOUT_FLAG(PROPERTY_FLAG_IGNORE_MOUSE, IGNORE_MOUSE);                    // Ignore mouse or not
     STYLE_APPLY_LAYOUT_FLAG(PROPERTY_FLAG_HIDE_BACKGROUND, HIDE_BACKGROUND);              // Hide background (or not)
     if (STYLE_SHOULD_APPLY_TO_NODE(PROPERTY_FLAG_GAP)) node->base.gap = item->gap;
 
+    // Overflow vertical (scroll / overlay / hidden / visible) — multi-bit group, apply together
+    if (propertiesToApplyFlags & PROPERTY_FLAG_VERTICAL_SCROLL) {
+        node->layoutFlags = (node->layoutFlags & ~(OVERFLOW_VERTICAL_SCROLL | OVERFLOW_VERTICAL_SCROLL_OVERLAY | OVERFLOW_VERTICAL_HIDDEN))
+                          | (item->layoutFlags & (OVERFLOW_VERTICAL_SCROLL | OVERFLOW_VERTICAL_SCROLL_OVERLAY | OVERFLOW_VERTICAL_HIDDEN));
+    }
+
+    // Overflow horizontal (scroll / overlay / hidden / visible) — multi-bit group, apply together
+    if (propertiesToApplyFlags & PROPERTY_FLAG_HORIZONTAL_SCROLL) {
+        node->layoutFlags = (node->layoutFlags & ~(OVERFLOW_HORIZONTAL_SCROLL | OVERFLOW_HORIZONTAL_SCROLL_OVERLAY | OVERFLOW_HORIZONTAL_HIDDEN))
+                          | (item->layoutFlags & (OVERFLOW_HORIZONTAL_SCROLL | OVERFLOW_HORIZONTAL_SCROLL_OVERLAY | OVERFLOW_HORIZONTAL_HIDDEN));
+    }
+
     // Optimisation -> properties are usually set together (ACCELERATE THE "FALSE" CASE)
     if ((propertiesToApplyFlags & PROPERTY_FLAG_PREFERRED_WIDTH) ||
-        (propertiesToApplyFlags & PROPERTY_FLAG_MIN_WIDTH) ||
-        (propertiesToApplyFlags & PROPERTY_FLAG_MAX_WIDTH) ||
+        (propertiesToApplyFlags & PROPERTY_FLAG_MIN_GROW_WIDTH) ||
+        (propertiesToApplyFlags & PROPERTY_FLAG_MAX_GROW_WIDTH) ||
         (propertiesToApplyFlags & PROPERTY_FLAG_PREFERRED_HEIGHT) ||
-        (propertiesToApplyFlags & PROPERTY_FLAG_MIN_HEIGHT) ||
-        (propertiesToApplyFlags & PROPERTY_FLAG_MAX_HEIGHT)
+        (propertiesToApplyFlags & PROPERTY_FLAG_MIN_GROW_HEIGHT) ||
+        (propertiesToApplyFlags & PROPERTY_FLAG_MAX_GROW_HEIGHT)
     ) {
         if (STYLE_SHOULD_APPLY_TO_NODE(PROPERTY_FLAG_PREFERRED_WIDTH)) node->base.preferredWidth = item->preferredWidth;
-        if (STYLE_SHOULD_APPLY_TO_NODE(PROPERTY_FLAG_MIN_WIDTH)) node->base.minWidth = item->minWidth;
-        if (STYLE_SHOULD_APPLY_TO_NODE(PROPERTY_FLAG_MAX_WIDTH)) node->base.maxWidth = item->maxWidth;
+        if (STYLE_SHOULD_APPLY_TO_NODE(PROPERTY_FLAG_MIN_GROW_WIDTH)) node->base.minGrowWidth = item->minGrowWidth;
+        if (STYLE_SHOULD_APPLY_TO_NODE(PROPERTY_FLAG_MAX_GROW_WIDTH)) node->base.maxGrowWidth = item->maxGrowWidth;
         if (STYLE_SHOULD_APPLY_TO_NODE(PROPERTY_FLAG_PREFERRED_HEIGHT)) node->base.preferredHeight = item->preferredHeight;
-        if (STYLE_SHOULD_APPLY_TO_NODE(PROPERTY_FLAG_MIN_HEIGHT)) node->base.minHeight = item->minHeight;
-        if (STYLE_SHOULD_APPLY_TO_NODE(PROPERTY_FLAG_MAX_HEIGHT)) node->base.maxHeight = item->maxHeight;
+        if (STYLE_SHOULD_APPLY_TO_NODE(PROPERTY_FLAG_MIN_GROW_HEIGHT)) node->base.minGrowHeight = item->minGrowHeight;
+        if (STYLE_SHOULD_APPLY_TO_NODE(PROPERTY_FLAG_MAX_GROW_HEIGHT)) node->base.maxGrowHeight = item->maxGrowHeight;
     }
 
     if (STYLE_SHOULD_APPLY_TO_NODE(PROPERTY_FLAG_ALIGN_H)) node->horizontalAlignment = item->horizontalAlignment;
@@ -213,20 +223,20 @@ static void Stylesheet_ApplyStyleItemAttributeToNode(StyleItem* item, Node* node
         case PROPERTY_FLAG_PREFERRED_WIDTH:
             node->base.preferredWidth = item->preferredWidth;
             break;
-        case PROPERTY_FLAG_MIN_WIDTH:
-            node->base.minWidth = item->minWidth;
+        case PROPERTY_FLAG_MIN_GROW_WIDTH:
+            node->base.minGrowWidth = item->minGrowWidth;
             break;
-        case PROPERTY_FLAG_MAX_WIDTH:
-            node->base.maxWidth = item->maxWidth;
+        case PROPERTY_FLAG_MAX_GROW_WIDTH:
+            node->base.maxGrowWidth = item->maxGrowWidth;
             break;
         case PROPERTY_FLAG_PREFERRED_HEIGHT:
             node->base.preferredHeight = item->preferredHeight;
             break;
-        case PROPERTY_FLAG_MIN_HEIGHT:
-            node->base.minHeight = item->minHeight;
+        case PROPERTY_FLAG_MIN_GROW_HEIGHT:
+            node->base.minGrowHeight = item->minGrowHeight;
             break;
-        case PROPERTY_FLAG_MAX_HEIGHT:
-            node->base.maxHeight = item->maxHeight;
+        case PROPERTY_FLAG_MAX_GROW_HEIGHT:
+            node->base.maxGrowHeight = item->maxGrowHeight;
             break;
         case PROPERTY_FLAG_ALIGN_H:
             node->horizontalAlignment = item->horizontalAlignment;

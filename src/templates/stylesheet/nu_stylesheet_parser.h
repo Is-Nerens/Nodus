@@ -20,11 +20,11 @@ void Stylesheet_OverwriteStyleItem(StyleItem* item, StyleItem* overwriter)
     // Overwrite gap and size fields (branchless)
     item->gap             = item->gap             * !(overwriter->propertyFlags & PROPERTY_FLAG_GAP)              + overwriter->gap             * !!(overwriter->propertyFlags & PROPERTY_FLAG_GAP);
     item->preferredWidth  = item->preferredWidth  * !(overwriter->propertyFlags & PROPERTY_FLAG_PREFERRED_WIDTH)  + overwriter->preferredWidth  * !!(overwriter->propertyFlags & PROPERTY_FLAG_PREFERRED_WIDTH);
-    item->minWidth        = item->minWidth        * !(overwriter->propertyFlags & PROPERTY_FLAG_MIN_WIDTH)        + overwriter->minWidth        * !!(overwriter->propertyFlags & PROPERTY_FLAG_MIN_WIDTH);
-    item->maxWidth        = item->maxWidth        * !(overwriter->propertyFlags & PROPERTY_FLAG_MAX_WIDTH)        + overwriter->maxWidth        * !!(overwriter->propertyFlags & PROPERTY_FLAG_MAX_WIDTH);
+    item->minGrowWidth    = item->minGrowWidth    * !(overwriter->propertyFlags & PROPERTY_FLAG_MIN_GROW_WIDTH)   + overwriter->minGrowWidth    * !!(overwriter->propertyFlags & PROPERTY_FLAG_MIN_GROW_WIDTH);
+    item->maxGrowWidth    = item->maxGrowWidth    * !(overwriter->propertyFlags & PROPERTY_FLAG_MAX_GROW_WIDTH)   + overwriter->maxGrowWidth    * !!(overwriter->propertyFlags & PROPERTY_FLAG_MAX_GROW_WIDTH);
     item->preferredHeight = item->preferredHeight * !(overwriter->propertyFlags & PROPERTY_FLAG_PREFERRED_HEIGHT) + overwriter->preferredHeight * !!(overwriter->propertyFlags & PROPERTY_FLAG_PREFERRED_HEIGHT);
-    item->minHeight       = item->minHeight       * !(overwriter->propertyFlags & PROPERTY_FLAG_MIN_HEIGHT)       + overwriter->minHeight       * !!(overwriter->propertyFlags & PROPERTY_FLAG_MIN_HEIGHT);
-    item->maxHeight       = item->maxHeight       * !(overwriter->propertyFlags & PROPERTY_FLAG_MAX_HEIGHT)       + overwriter->maxHeight       * !!(overwriter->propertyFlags & PROPERTY_FLAG_MAX_HEIGHT);
+    item->minGrowHeight   = item->minGrowHeight   * !(overwriter->propertyFlags & PROPERTY_FLAG_MIN_GROW_HEIGHT)  + overwriter->minGrowHeight   * !!(overwriter->propertyFlags & PROPERTY_FLAG_MIN_GROW_HEIGHT);
+    item->maxGrowHeight   = item->maxGrowHeight   * !(overwriter->propertyFlags & PROPERTY_FLAG_MAX_GROW_HEIGHT)  + overwriter->maxGrowHeight   * !!(overwriter->propertyFlags & PROPERTY_FLAG_MAX_GROW_HEIGHT);
 
     // Overwrite alignments (branchless)
     item->horizontalAlignment     = item->horizontalAlignment     * !(overwriter->propertyFlags & PROPERTY_FLAG_ALIGN_H)      + overwriter->horizontalAlignment     * !!(overwriter->propertyFlags & PROPERTY_FLAG_ALIGN_H);
@@ -288,12 +288,12 @@ uint64 Stylesheet_ParseProperty(
 
         // Set min width
         case STYLE_MIN_WIDTH_PROPERTY:
-            propertyFlagsSet |= (PROPERTY_FLAG_MIN_WIDTH * CStringToUint16(&item->minWidth, text));
+            propertyFlagsSet |= (PROPERTY_FLAG_MIN_GROW_WIDTH * CStringToUint16(&item->minGrowWidth, text));
             break;
 
         // Set max width
         case STYLE_MAX_WIDTH_PROPERTY:
-            propertyFlagsSet |= (PROPERTY_FLAG_MAX_WIDTH * CStringToUint16(&item->maxWidth, text));
+            propertyFlagsSet |= (PROPERTY_FLAG_MAX_GROW_WIDTH * CStringToUint16(&item->maxGrowWidth, text));
             break;
 
         // Set preferred height
@@ -315,12 +315,12 @@ uint64 Stylesheet_ParseProperty(
 
         // Set min height
         case STYLE_MIN_HEIGHT_PROPERTY:
-            propertyFlagsSet |= (PROPERTY_FLAG_MIN_HEIGHT * CStringToUint16(&item->minHeight, text));
+            propertyFlagsSet |= (PROPERTY_FLAG_MIN_GROW_HEIGHT * CStringToUint16(&item->minGrowHeight, text));
             break;
 
         // Set max height
         case STYLE_MAX_HEIGHT_PROPERTY:
-            propertyFlagsSet |= (PROPERTY_FLAG_MAX_HEIGHT * CStringToUint16(&item->maxHeight, text));
+            propertyFlagsSet |= (PROPERTY_FLAG_MAX_GROW_HEIGHT * CStringToUint16(&item->maxGrowHeight, text));
             break;
 
         // Set horizontal alignment
@@ -686,16 +686,16 @@ void Stylesheet_ParseVariableProperty(Stylesheet* ss, const enum StylesheetToken
         // Set min width
         case STYLE_MIN_WIDTH_PROPERTY:
             if (variable.type == STYLESHEET_VARIABLE_DTYPE_NUMBER) {
-                item->minWidth = variable.value;
-                item->propertyFlags |= PROPERTY_FLAG_MIN_WIDTH;
+                item->minGrowWidth = variable.value;
+                item->propertyFlags |= PROPERTY_FLAG_MIN_GROW_WIDTH;
             }
             break;
 
         // Set max width
         case STYLE_MAX_WIDTH_PROPERTY:
             if (variable.type == STYLESHEET_VARIABLE_DTYPE_NUMBER) {
-                item->maxWidth = variable.value;
-                item->propertyFlags |= PROPERTY_FLAG_MAX_WIDTH;
+                item->maxGrowWidth = variable.value;
+                item->propertyFlags |= PROPERTY_FLAG_MAX_GROW_WIDTH;
             }
             break;
 
@@ -712,16 +712,16 @@ void Stylesheet_ParseVariableProperty(Stylesheet* ss, const enum StylesheetToken
         // Set min height
         case STYLE_MIN_HEIGHT_PROPERTY:
             if (variable.type == STYLESHEET_VARIABLE_DTYPE_NUMBER) {
-                item->minHeight = variable.value;
-                item->propertyFlags |= PROPERTY_FLAG_MIN_HEIGHT;
+                item->minGrowHeight = variable.value;
+                item->propertyFlags |= PROPERTY_FLAG_MIN_GROW_HEIGHT;
             }
             break;
 
         // Set max height
         case STYLE_MAX_HEIGHT_PROPERTY:
             if (variable.type == STYLESHEET_VARIABLE_DTYPE_NUMBER) {
-                item->maxHeight = variable.value;
-                item->propertyFlags |= PROPERTY_FLAG_MAX_HEIGHT;
+                item->maxGrowHeight = variable.value;
+                item->propertyFlags |= PROPERTY_FLAG_MAX_GROW_HEIGHT;
             }
             break;
 

@@ -49,8 +49,8 @@ void NU_AddNodeTextToRenderDataArray(Node* node, ClipBounds* clip, float z, floa
     // Compute node inner dimensions
     float innerW = NODE_INNER_WIDTH(node);
     float innerH = NODE_INNER_HEIGHT(node);
-    float remainingW  = innerW - node->base.contentWidth;
-    float remainingH  = innerH - node->base.contentHeight;
+    float remainingW = innerW - node->base.contentWidth;
+    float remainingH = innerH - node->base.contentHeight;
 
     // Compute text position
     float xAlignOffset = remainingW * 0.5f * (float)node->horizontalTextAlignment;
@@ -75,7 +75,7 @@ void NU_AddNodeTextToRenderDataArray(Node* node, ClipBounds* clip, float z, floa
         textPosY,
         z,
         color,
-        floorf(innerW * dpiScale)
+        innerW
     );
 }
 
@@ -186,8 +186,7 @@ void Add_NodeRectAndShadowRenderData(
     Node* node, float dpiScale,
     ClipBounds* clip,
     Array* borderRects,
-    Array* boxShadows
-)
+    Array* boxShadows)
 {
     NodePublicBase* n = &node->base;
 
@@ -293,8 +292,7 @@ void Add_NodeRectAndShadowRenderData(
 void Add_VScrollbarRenderData(
     Node* node, float z, float dpiScale, ClipBounds* clip,
     Stylesheet_Scrollbar_Style* scrollbarStyle,
-    Array* borderRects
-)
+    Array* borderRects)
 {
     StylesheetScrollThumbStyle* thumbStyle = SCROLLBAR_ACTIVE_THUMB_STYLE(scrollbarStyle, node, true);
     ComputedScrollbarInfo info;
@@ -388,8 +386,7 @@ void Add_VScrollbarRenderData(
 void Add_HScrollbarRenderData(
     Node* node, float z, float dpiScale, ClipBounds* clip,
     Stylesheet_Scrollbar_Style* scrollbarStyle,
-    Array* borderRects
-)
+    Array* borderRects)
 {
     StylesheetScrollThumbStyle* thumbStyle = SCROLLBAR_ACTIVE_THUMB_STYLE(scrollbarStyle, node, false);
     ComputedScrollbarInfo info;
@@ -912,7 +909,7 @@ void NU_Draw()
                 ImageRenderData* renderData = Array_PushEmpty(&GUI.imagesRenderData);
                 renderData->x = node->base.x + NODE_BORDER_LEFT(node) + node->base.padLeft;
                 renderData->y = node->base.y + NODE_BORDER_TOP(node) + node->base.padTop;
-                renderData->z = ComputeZ(node->layer + ABSOLUTE_Z_LAYER * NodeStatePosAbsolute(node), 2);
+                renderData->z = ComputeZ(node->layer + ABSOLUTE_Z_LAYER * NodeStatePosAbsolute(node), 3);
                 renderData->w = node->base.width - NODE_BORDER_PAD_WIDTH(node);
                 renderData->h = node->base.height - NODE_BORDER_PAD_HEIGHT(node);
                 renderData->u0 = imageView->u0;

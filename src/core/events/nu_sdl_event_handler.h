@@ -232,9 +232,9 @@ bool HandleEvent(SDL_Event* event)
                 float dummyGrabOffset;
                 GUI.vScrollbarHovered = NU_Mouse_Over_Node_V_Scrollbar(GUI.scroll_hovered_node, &GUI.stylesheet.scrollbarStyle, mouseX, mouseY, &dummyGrabOffset);
                 GUI.hScrollbarHovered = NU_Mouse_Over_Node_H_Scrollbar(GUI.scroll_hovered_node, &GUI.stylesheet.scrollbarStyle, mouseX, mouseY, &dummyGrabOffset);
-            }
-            if (previousVHovered != GUI.vScrollbarHovered || previousHHovered != GUI.hScrollbarHovered) {
-                SetNodeWindowRepaint(GUI.scroll_hovered_node);
+                if (previousVHovered != GUI.vScrollbarHovered || previousHHovered != GUI.hScrollbarHovered) {
+                    SetNodeWindowRepaint(GUI.scroll_hovered_node);
+                }
             }
 
             // If dragging scrollbar -> update node->node.scrollV

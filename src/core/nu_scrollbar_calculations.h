@@ -94,14 +94,14 @@ static inline float H_SCROLLBAR_TRACK_HEIGHT(Stylesheet_Scrollbar_Style* scrollb
 // Width reserved at the right edge by the vertical scrollbar (0 if inactive)
 static inline float V_SCROLLBAR_RESERVE_WIDTH(Stylesheet_Scrollbar_Style* scrollbarStyle, const Node* node)
 {
-    bool vScrollbarActive = (node->layoutFlags & (OVERFLOW_VERTICAL_SCROLL)) && node->base.contentHeight > 0;
+    bool vScrollbarActive = (node->layoutFlags & (OVERFLOW_VERTICAL_SCROLL));
     return vScrollbarActive ? V_SCROLLBAR_TRACK_WIDTH(scrollbarStyle, node) : 0.0f;
 }
 
 // Height reserved at the bottom edge by the horizontal scrollbar (0 if inactive)
 static inline float H_SCROLLBAR_RESERVE_HEIGHT(Stylesheet_Scrollbar_Style* scrollbarStyle, const Node* node)
 {
-    bool hScrollbarActive = (node->layoutFlags & (OVERFLOW_HORIZONTAL_SCROLL)) && node->base.contentWidth > 0;
+    bool hScrollbarActive = (node->layoutFlags & (OVERFLOW_HORIZONTAL_SCROLL));
     return hScrollbarActive ? H_SCROLLBAR_TRACK_HEIGHT(scrollbarStyle, node) : 0.0f;
 }
 

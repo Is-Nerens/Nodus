@@ -25,10 +25,10 @@ void Stylesheet_Init(Stylesheet* ss)
     item->propertyFlags &= ~PROPERTY_FLAG_BOTTOM;
     item->propertyFlags &= ~PROPERTY_FLAG_LEFT;
     item->propertyFlags &= ~PROPERTY_FLAG_RIGHT;
-    item->propertyFlags &= ~PROPERTY_FLAG_MIN_WIDTH;
-    item->propertyFlags &= ~PROPERTY_FLAG_MIN_HEIGHT;
-    item->propertyFlags &= ~PROPERTY_FLAG_MAX_WIDTH;
-    item->propertyFlags &= ~PROPERTY_FLAG_MAX_HEIGHT;
+    item->propertyFlags &= ~PROPERTY_FLAG_MIN_GROW_WIDTH;
+    item->propertyFlags &= ~PROPERTY_FLAG_MIN_GROW_HEIGHT;
+    item->propertyFlags &= ~PROPERTY_FLAG_MAX_GROW_WIDTH;
+    item->propertyFlags &= ~PROPERTY_FLAG_MAX_GROW_HEIGHT;
     item->propertyFlags &= ~PROPERTY_FLAG_PREFERRED_WIDTH;
     item->propertyFlags &= ~PROPERTY_FLAG_PREFERRED_HEIGHT;
     item->backgroundR = 50; // colors

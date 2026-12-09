@@ -224,7 +224,7 @@ void Font_CreateFromFace(Font* font, FT_Face face, float dpiScale, bool subpixel
     }
 
     FT_Size_Metrics* metrics = &face->size->metrics;
-    font->heightPixels  = (metrics->height >> 6) * font->inverseDpiScale;
+    font->height        = (metrics->height >> 6) * font->inverseDpiScale;
     font->y_max         = (float32)(face->bbox.yMax >> 6) * font->inverseDpiScale;
     font->y_min         = (float32)(face->bbox.yMin >> 6) * font->inverseDpiScale;
     font->ascent        = (float32)(face->size->metrics.ascender >> 6) * font->inverseDpiScale;

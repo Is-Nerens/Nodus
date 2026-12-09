@@ -270,22 +270,22 @@ void NU_Parse_Property(const enum NU_XML_TOKEN token, Node* currentNode, char* p
             break;
         }
 
-        // Set min width
-        case MIN_WIDTH_PROPERTY: {
-            uint16 minWidth;
-            if (CStringToUint16(&minWidth, ptext)) {
-                currentNode->overrideStyleFlags |= PROPERTY_FLAG_MIN_WIDTH;
-                currentNode->base.minWidth = minWidth;
+        // Set growmin width
+        case MIN_GROW_WIDTH_PROPERTY: {
+            uint16 minGrowWidth;
+            if (CStringToUint16(&minGrowWidth, ptext)) {
+                currentNode->overrideStyleFlags |= PROPERTY_FLAG_MIN_GROW_WIDTH;
+                currentNode->base.minGrowWidth = minGrowWidth;
             }
             break;
         }
 
-        // Set max width
-        case MAX_WIDTH_PROPERTY: {
-            uint16 maxWidth;
-            if (CStringToUint16(&maxWidth, ptext)) {
-                currentNode->overrideStyleFlags |= PROPERTY_FLAG_MAX_WIDTH;
-                currentNode->base.maxWidth = maxWidth;
+        // Set grow max width
+        case MAX_GROW_WIDTH_PROPERTY: {
+            uint16 maxGrowWidth;
+            if (CStringToUint16(&maxGrowWidth, ptext)) {
+                currentNode->overrideStyleFlags |= PROPERTY_FLAG_MAX_GROW_WIDTH;
+                currentNode->base.maxGrowWidth = maxGrowWidth;
             }
             break;
         }
@@ -312,22 +312,22 @@ void NU_Parse_Property(const enum NU_XML_TOKEN token, Node* currentNode, char* p
             break;
         }
 
-        // Set min height
-        case MIN_HEIGHT_PROPERTY: {
-            uint16 minHeight;
-            if (CStringToUint16(& minHeight, ptext)) {
-                currentNode->overrideStyleFlags |= PROPERTY_FLAG_MIN_HEIGHT;
-                currentNode->base.minHeight = minHeight;
+        // Set grow min height
+        case MIN_GROW_HEIGHT_PROPERTY: {
+            uint16 minGrowHeight;
+            if (CStringToUint16(& minGrowHeight, ptext)) {
+                currentNode->overrideStyleFlags |= PROPERTY_FLAG_MIN_GROW_HEIGHT;
+                currentNode->base.minGrowHeight = minGrowHeight;
             }
             break;
         }
 
-        // Set max height
-        case MAX_HEIGHT_PROPERTY: {
-            uint16 maxHeight;
-            if (CStringToUint16(&maxHeight, ptext)) {
-                currentNode->overrideStyleFlags |= PROPERTY_FLAG_MAX_HEIGHT;
-                currentNode->base.maxHeight = maxHeight;
+        // Set grow max height
+        case MAX_GROW_HEIGHT_PROPERTY: {
+            uint16 maxGrowHeight;
+            if (CStringToUint16(&maxGrowHeight, ptext)) {
+                currentNode->overrideStyleFlags |= PROPERTY_FLAG_MAX_GROW_HEIGHT;
+                currentNode->base.maxGrowHeight = maxGrowHeight;
             }
             break;
         }

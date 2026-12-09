@@ -19,7 +19,7 @@ typedef struct StyleItem
     int focusPseudoItemIndex;
     int imageHandle;
     uint16 preferredWidth, preferredHeight;
-    uint16 minWidth, maxWidth, minHeight, maxHeight;
+    uint16 minGrowWidth, maxGrowWidth, minGrowHeight, maxGrowHeight;
     int16 left, right, top, bottom;
     uint16 layoutFlags;
     uint8 gap, padTop, padBottom, padLeft, padRight;
@@ -58,7 +58,8 @@ enum NuStyleGrowValue {
     NU_STYLE_GROW_NONE
 };
 
-enum NuStyleOverflowVerticalValue {
+enum NuStyleOverflowVerticalValue
+{
     NU_STYLE_OVERFLOW_VERTICAL_SCROLL,
     NU_STYLE_OVERFLOW_VERTICAL_SCROLL_OVERLAY,
     NU_STYLE_OVERFLOW_VERTICAL_HIDDEN,
@@ -123,7 +124,7 @@ typedef struct StylesheetScreenQuery
 #define SCROLLBAR_THUMB_STYLE_FLAG_BORDER_COLOUR    (1ULL << 11)
 
 typedef struct StylesheetScrollThumbStyle {
-    uint16 styleFlags;
+    uint16 styleFlags; // Only used in css parser
     uint8 thumbMinLength;
     uint8 thumbThickness;
     uint8 thumbBorderTop, thumbBorderBottom, thumbBorderLeft, thumbBorderRight;

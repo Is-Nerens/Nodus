@@ -863,19 +863,19 @@ _EXPORT void NU_SET_WIDTH(NuNode* node, uint16 value)
     SetNodeWindowRepaint(nodeP);
 }
 
-_EXPORT void NU_SET_MIN_WIDTH(NuNode* node, uint16 value)
+_EXPORT void NU_SET_MIN_GROW_WIDTH(NuNode* node, uint16 value)
 {
     Node* nodeP = (Node*)node;
-    nodeP->base.minWidth = value;
-    nodeP->overrideStyleFlags |= PROPERTY_FLAG_MIN_WIDTH;
+    nodeP->base.minGrowWidth = value;
+    nodeP->overrideStyleFlags |= PROPERTY_FLAG_MIN_GROW_WIDTH;
     SetNodeWindowRepaint(nodeP);
 }
 
-_EXPORT void NU_SET_MAX_WIDTH(NuNode* node, uint16 value)
+_EXPORT void NU_SET_MAX_GROW_WIDTH(NuNode* node, uint16 value)
 {
     Node* nodeP = (Node*)node;
-    nodeP->base.maxWidth = value;
-    nodeP->overrideStyleFlags |= PROPERTY_FLAG_MAX_WIDTH;
+    nodeP->base.maxGrowWidth = value;
+    nodeP->overrideStyleFlags |= PROPERTY_FLAG_MAX_GROW_WIDTH;
     SetNodeWindowRepaint(nodeP);
 }
 
@@ -887,19 +887,19 @@ _EXPORT void NU_SET_HEIGHT(NuNode* node, uint16 value)
     SetNodeWindowRepaint(nodeP);
 }
 
-_EXPORT void NU_SET_MIN_HEIGHT(NuNode* node, uint16 value)
+_EXPORT void NU_SET_MIN_GROW_HEIGHT(NuNode* node, uint16 value)
 {
     Node* nodeP = (Node*)node;
-    nodeP->base.minHeight = value;
-    nodeP->overrideStyleFlags |= PROPERTY_FLAG_MIN_HEIGHT;
+    nodeP->base.minGrowHeight = value;
+    nodeP->overrideStyleFlags |= PROPERTY_FLAG_MIN_GROW_HEIGHT;
     SetNodeWindowRepaint(nodeP);
 }
 
-_EXPORT void NU_SET_MAX_HEIGHT(NuNode* node, uint16 value)
+_EXPORT void NU_SET_MAX_GROW_HEIGHT(NuNode* node, uint16 value)
 {
     Node* nodeP = (Node*)node;
-    nodeP->base.maxHeight = value;
-    nodeP->overrideStyleFlags |= PROPERTY_FLAG_MAX_HEIGHT;
+    nodeP->base.maxGrowHeight = value;
+    nodeP->overrideStyleFlags |= PROPERTY_FLAG_MAX_GROW_HEIGHT;
     SetNodeWindowRepaint(nodeP);
 }
 
@@ -1489,16 +1489,16 @@ _EXPORT void NU_INHERIT_WIDTH(NuNode* node)
 _EXPORT void NU_INHERIT_MIN_WIDTH(NuNode* node)
 {
     Node* nodeP = (Node*)node;
-    nodeP->overrideStyleFlags &= ~(PROPERTY_FLAG_MIN_WIDTH);
-    Stylesheet_ApplyStyleAttributeToNode(&GUI.stylesheet, nodeP, NODE_PSEUDO(nodeP), PROPERTY_FLAG_MIN_WIDTH);
+    nodeP->overrideStyleFlags &= ~(PROPERTY_FLAG_MIN_GROW_WIDTH);
+    Stylesheet_ApplyStyleAttributeToNode(&GUI.stylesheet, nodeP, NODE_PSEUDO(nodeP), PROPERTY_FLAG_MIN_GROW_WIDTH);
     SetNodeWindowRepaint(nodeP);
 }
 
 _EXPORT void NU_INHERIT_MAX_WIDTH(NuNode* node)
 {
     Node* nodeP = (Node*)node;
-    nodeP->overrideStyleFlags &= ~(PROPERTY_FLAG_MAX_WIDTH);
-    Stylesheet_ApplyStyleAttributeToNode(&GUI.stylesheet, nodeP, NODE_PSEUDO(nodeP), PROPERTY_FLAG_MAX_WIDTH);
+    nodeP->overrideStyleFlags &= ~(PROPERTY_FLAG_MAX_GROW_WIDTH);
+    Stylesheet_ApplyStyleAttributeToNode(&GUI.stylesheet, nodeP, NODE_PSEUDO(nodeP), PROPERTY_FLAG_MAX_GROW_WIDTH);
     SetNodeWindowRepaint(nodeP);
 }
 
@@ -1513,16 +1513,16 @@ _EXPORT void NU_INHERIT_HEIGHT(NuNode* node)
 _EXPORT void NU_INHERIT_MIN_HEIGHT(NuNode* node)
 {
     Node* nodeP = (Node*)node;
-    nodeP->overrideStyleFlags &= ~(PROPERTY_FLAG_MIN_HEIGHT);
-    Stylesheet_ApplyStyleAttributeToNode(&GUI.stylesheet, nodeP, NODE_PSEUDO(nodeP), PROPERTY_FLAG_MIN_HEIGHT);
+    nodeP->overrideStyleFlags &= ~(PROPERTY_FLAG_MIN_GROW_HEIGHT);
+    Stylesheet_ApplyStyleAttributeToNode(&GUI.stylesheet, nodeP, NODE_PSEUDO(nodeP), PROPERTY_FLAG_MIN_GROW_HEIGHT);
     SetNodeWindowRepaint(nodeP);
 }
 
 _EXPORT void NU_INHERIT_MAX_HEIGHT(NuNode* node)
 {
     Node* nodeP = (Node*)node;
-    nodeP->overrideStyleFlags &= ~(PROPERTY_FLAG_MAX_HEIGHT);
-    Stylesheet_ApplyStyleAttributeToNode(&GUI.stylesheet, nodeP, NODE_PSEUDO(nodeP), PROPERTY_FLAG_MAX_HEIGHT);
+    nodeP->overrideStyleFlags &= ~(PROPERTY_FLAG_MAX_GROW_HEIGHT);
+    Stylesheet_ApplyStyleAttributeToNode(&GUI.stylesheet, nodeP, NODE_PSEUDO(nodeP), PROPERTY_FLAG_MAX_GROW_HEIGHT);
     SetNodeWindowRepaint(nodeP);
 }
 
@@ -2181,12 +2181,12 @@ _EXPORT void NU_STYLE_OVERFLOW_VERTICAL(int styleID, enum NuStyleOverflowVertica
             break;
         case NU_STYLE_OVERFLOW_VERTICAL_HIDDEN:
             item->layoutFlags |= OVERFLOW_VERTICAL_HIDDEN;
-            item->layoutFlags &= ~(OVERFLOW_VERTICAL_SCROLL | NU_STYLE_OVERFLOW_VERTICAL_SCROLL_OVERLAY);
+            item->layoutFlags &= ~(OVERFLOW_VERTICAL_SCROLL | OVERFLOW_VERTICAL_SCROLL_OVERLAY);
             item->propertyFlags |= PROPERTY_FLAG_VERTICAL_SCROLL;
             changed = true;
             break;
         case NU_STYLE_OVERFLOW_VERTICAL_VISIBLE:
-            item->layoutFlags &= ~(OVERFLOW_VERTICAL_SCROLL | NU_STYLE_OVERFLOW_VERTICAL_SCROLL_OVERLAY | OVERFLOW_VERTICAL_HIDDEN);
+            item->layoutFlags &= ~(OVERFLOW_VERTICAL_SCROLL | OVERFLOW_VERTICAL_SCROLL_OVERLAY | OVERFLOW_VERTICAL_HIDDEN);
             item->propertyFlags |= PROPERTY_FLAG_VERTICAL_SCROLL;
             changed = true;
             break;
@@ -2211,11 +2211,11 @@ _EXPORT void NU_STYLE_OVERFLOW_HORIZONTAL(int styleID, enum NuStyleOverflowHoriz
             break;
         case NU_STYLE_OVERFLOW_HORIZONTAL_HIDDEN:
             item->layoutFlags |= OVERFLOW_HORIZONTAL_HIDDEN;
-            item->layoutFlags &= ~(OVERFLOW_HORIZONTAL_SCROLL | NU_STYLE_OVERFLOW_HORIZONTAL_SCROLL_OVERLAY);
+            item->layoutFlags &= ~(OVERFLOW_HORIZONTAL_SCROLL | OVERFLOW_HORIZONTAL_SCROLL_OVERLAY);
             item->propertyFlags |= PROPERTY_FLAG_HORIZONTAL_SCROLL;
             break;
         case NU_STYLE_OVERFLOW_HORIZONTAL_VISIBLE:
-            item->layoutFlags &= ~(OVERFLOW_HORIZONTAL_SCROLL | NU_STYLE_OVERFLOW_HORIZONTAL_SCROLL_OVERLAY | OVERFLOW_HORIZONTAL_HIDDEN);
+            item->layoutFlags &= ~(OVERFLOW_HORIZONTAL_SCROLL | OVERFLOW_HORIZONTAL_SCROLL_OVERLAY | OVERFLOW_HORIZONTAL_HIDDEN);
             item->propertyFlags |= PROPERTY_FLAG_HORIZONTAL_SCROLL;
             break;
     }
@@ -2291,43 +2291,44 @@ _EXPORT void NU_STYLE_WIDTH(int styleID, uint16 value)
     GUI.reapplyStylesheet |= (Stylesheet_IsNotClassStyle(styleID) || item->referenceCount > 0);
 }
 
-_EXPORT void NU_STYLE_MIN_WIDTH(int styleID, uint16 value)
+_EXPORT void NU_STYLE_MIN_GROW_WIDTH(int styleID, uint16 value)
 {
     StyleItem* item = Array_Get(&GUI.stylesheet.items, styleID);
-    item->minWidth = value;
-    item->propertyFlags |= PROPERTY_FLAG_MIN_WIDTH;
+    item->minGrowWidth = value;
+    item->propertyFlags |= PROPERTY_FLAG_MIN_GROW_WIDTH;
     GUI.reapplyStylesheet |= (Stylesheet_IsNotClassStyle(styleID) || item->referenceCount > 0);
 }
 
-_EXPORT void NU_STYLE_MAX_WIDTH(int styleID, uint16 value)
+_EXPORT void NU_STYLE_MAX_GROW_WIDTH(int styleID, uint16 value)
 {
     StyleItem* item = Array_Get(&GUI.stylesheet.items, styleID);
-    item->maxWidth = value;
-    item->propertyFlags |= PROPERTY_FLAG_MAX_WIDTH;
+    item->maxGrowWidth = value;
+    item->propertyFlags |= PROPERTY_FLAG_MAX_GROW_WIDTH;
     GUI.reapplyStylesheet |= (Stylesheet_IsNotClassStyle(styleID) || item->referenceCount > 0);
 }
 
 _EXPORT void NU_STYLE_HEIGHT(int styleID, uint16 value)
 {
     StyleItem* item = Array_Get(&GUI.stylesheet.items, styleID);
+    item->layoutFlags &= ~(GROW_VERTICAL);
     item->preferredHeight = value;
     item->propertyFlags |= PROPERTY_FLAG_PREFERRED_HEIGHT;
     GUI.reapplyStylesheet |= (Stylesheet_IsNotClassStyle(styleID) || item->referenceCount > 0);
 }
 
-_EXPORT void NU_STYLE_MIN_HEIGHT(int styleID, uint16 value)
+_EXPORT void NU_STYLE_MIN_GROW_HEIGHT(int styleID, uint16 value)
 {
     StyleItem* item = Array_Get(&GUI.stylesheet.items, styleID);
-    item->minHeight = value;
-    item->propertyFlags |= PROPERTY_FLAG_MIN_HEIGHT;
+    item->minGrowHeight = value;
+    item->propertyFlags |= PROPERTY_FLAG_MIN_GROW_HEIGHT;
     GUI.reapplyStylesheet |= (Stylesheet_IsNotClassStyle(styleID) || item->referenceCount > 0);
 }
 
-_EXPORT void NU_STYLE_MAX_HEIGHT(int styleID, uint16 value)
+_EXPORT void NU_STYLE_MAX_GROW_HEIGHT(int styleID, uint16 value)
 {
     StyleItem* item = Array_Get(&GUI.stylesheet.items, styleID);
-    item->maxHeight = value;
-    item->propertyFlags |= PROPERTY_FLAG_MAX_HEIGHT;
+    item->maxGrowHeight = value;
+    item->propertyFlags |= PROPERTY_FLAG_MAX_GROW_HEIGHT;
     GUI.reapplyStylesheet |= (Stylesheet_IsNotClassStyle(styleID) || item->referenceCount > 0);
 }
 
@@ -2842,6 +2843,543 @@ _EXPORT void NU_STYLE_IMAGE_FILTER(int styleID, enum NuStyleImageFilterValue val
     GUI.reapplyStylesheet |= changed && (Stylesheet_IsNotClassStyle(styleID) || item->referenceCount > 0);
 }
 
+// ---------------------------------------
+// --- Scrollbar Thumb Style Functions ---
+// ---------------------------------------
+// Helper
+static inline void ScrollbarThumb_SetBaseValue(uint8_t* baseValue, uint8_t* hoverValue, uint8_t* pressValue, uint64_t flag, uint8_t value) {
+    *baseValue = value;
+    // Pseudo thumb styles must inherit from the base thumb style whatever they do not override
+    if (!(GUI.stylesheet.scrollbarStyle.hoverThumb.styleFlags & flag)) {
+        *hoverValue = value;
+    }
+    if (!(GUI.stylesheet.scrollbarStyle.pressThumb.styleFlags & flag)) {
+        *pressValue = value;
+    }
+}
+
+_EXPORT void NU_SCROLLBAR_THUMB_MIN_LENGTH(uint8_t value) {
+    StylesheetScrollThumbStyle* baseThumb = &GUI.stylesheet.scrollbarStyle.baseThumb;
+    StylesheetScrollThumbStyle* hoverThumb = &GUI.stylesheet.scrollbarStyle.hoverThumb;
+    StylesheetScrollThumbStyle* pressThumb = &GUI.stylesheet.scrollbarStyle.pressThumb;
+    ScrollbarThumb_SetBaseValue(&baseThumb->thumbMinLength, &hoverThumb->thumbMinLength, &pressThumb->thumbMinLength, SCROLLBAR_THUMB_STYLE_FLAG_MIN_LENGTH, value);
+    GUI.reapplyStylesheet = true;
+}
+
+_EXPORT void NU_SCROLLBAR_THUMB_HOVER_MIN_LENGTH(uint8_t value) {
+    StylesheetScrollThumbStyle* hoverThumb = &GUI.stylesheet.scrollbarStyle.hoverThumb;
+    hoverThumb->thumbMinLength = value;
+    hoverThumb->styleFlags |= SCROLLBAR_THUMB_STYLE_FLAG_MIN_LENGTH;
+    GUI.reapplyStylesheet = true;
+}
+
+_EXPORT void NU_SCROLLBAR_THUMB_PRESS_MIN_LENGTH(uint8_t value) {
+    StylesheetScrollThumbStyle* pressThumb = &GUI.stylesheet.scrollbarStyle.pressThumb;
+    pressThumb->thumbMinLength = value;
+    pressThumb->styleFlags |= SCROLLBAR_THUMB_STYLE_FLAG_MIN_LENGTH;
+    GUI.reapplyStylesheet = true;
+}
+//---
+_EXPORT void NU_SCROLLBAR_THUMB_THICKNESS(uint8_t value) {
+    StylesheetScrollThumbStyle* baseThumb = &GUI.stylesheet.scrollbarStyle.baseThumb;
+    StylesheetScrollThumbStyle* hoverThumb = &GUI.stylesheet.scrollbarStyle.hoverThumb;
+    StylesheetScrollThumbStyle* pressThumb = &GUI.stylesheet.scrollbarStyle.pressThumb;
+    ScrollbarThumb_SetBaseValue(&baseThumb->thumbThickness, &hoverThumb->thumbThickness, &pressThumb->thumbThickness, SCROLLBAR_THUMB_STYLE_FLAG_THICKNESS, value);
+    GUI.reapplyStylesheet = true;
+}
+
+_EXPORT void NU_SCROLLBAR_THUMB_HOVER_THICKNESS(uint8_t value) {
+    StylesheetScrollThumbStyle* hoverThumb = &GUI.stylesheet.scrollbarStyle.hoverThumb;
+    hoverThumb->thumbThickness = value;
+    hoverThumb->styleFlags |= SCROLLBAR_THUMB_STYLE_FLAG_THICKNESS;
+    GUI.reapplyStylesheet = true;
+}
+
+_EXPORT void NU_SCROLLBAR_THUMB_PRESS_THICKNESS(uint8_t value) {
+    StylesheetScrollThumbStyle* pressThumb = &GUI.stylesheet.scrollbarStyle.pressThumb;
+    pressThumb->thumbThickness = value;
+    pressThumb->styleFlags |= SCROLLBAR_THUMB_STYLE_FLAG_THICKNESS;
+    GUI.reapplyStylesheet = true;
+}
+//---
+
+_EXPORT void NU_SCROLLBAR_THUMB_BORDER(uint8_t value) {
+    StylesheetScrollThumbStyle* baseThumb = &GUI.stylesheet.scrollbarStyle.baseThumb;
+    StylesheetScrollThumbStyle* hoverThumb = &GUI.stylesheet.scrollbarStyle.hoverThumb;
+    StylesheetScrollThumbStyle* pressThumb = &GUI.stylesheet.scrollbarStyle.pressThumb;
+    ScrollbarThumb_SetBaseValue(&baseThumb->thumbBorderTop, &hoverThumb->thumbBorderTop, &pressThumb->thumbBorderTop, SCROLLBAR_THUMB_STYLE_FLAG_BORDER_TOP, value);
+    ScrollbarThumb_SetBaseValue(&baseThumb->thumbBorderBottom, &hoverThumb->thumbBorderBottom, &pressThumb->thumbBorderBottom, SCROLLBAR_THUMB_STYLE_FLAG_BORDER_BOTTOM, value);
+    ScrollbarThumb_SetBaseValue(&baseThumb->thumbBorderLeft, &hoverThumb->thumbBorderLeft, &pressThumb->thumbBorderLeft, SCROLLBAR_THUMB_STYLE_FLAG_BORDER_LEFT, value);
+    ScrollbarThumb_SetBaseValue(&baseThumb->thumbBorderRight, &hoverThumb->thumbBorderRight, &pressThumb->thumbBorderRight, SCROLLBAR_THUMB_STYLE_FLAG_BORDER_RIGHT, value);
+    GUI.reapplyStylesheet = true;
+}
+
+_EXPORT void NU_SCROLLBAR_THUMB_HOVER_BORDER(uint8_t value) {
+    StylesheetScrollThumbStyle* hoverThumb = &GUI.stylesheet.scrollbarStyle.hoverThumb;
+    hoverThumb->thumbBorderTop = value;
+    hoverThumb->thumbBorderBottom = value;
+    hoverThumb->thumbBorderLeft = value;
+    hoverThumb->thumbBorderRight = value;
+    hoverThumb->styleFlags |= SCROLLBAR_THUMB_STYLE_FLAG_BORDER_TOP |
+                              SCROLLBAR_THUMB_STYLE_FLAG_BORDER_BOTTOM |
+                              SCROLLBAR_THUMB_STYLE_FLAG_BORDER_LEFT |
+                              SCROLLBAR_THUMB_STYLE_FLAG_BORDER_RIGHT;
+    GUI.reapplyStylesheet = true;
+}
+
+_EXPORT void NU_SCROLLBAR_THUMB_PRESS_BORDER(uint8_t value) {
+    StylesheetScrollThumbStyle* pressThumb = &GUI.stylesheet.scrollbarStyle.pressThumb;
+    pressThumb->thumbBorderTop = value;
+    pressThumb->thumbBorderBottom = value;
+    pressThumb->thumbBorderLeft = value;
+    pressThumb->thumbBorderRight = value;
+    pressThumb->styleFlags |= SCROLLBAR_THUMB_STYLE_FLAG_BORDER_TOP |
+                              SCROLLBAR_THUMB_STYLE_FLAG_BORDER_BOTTOM |
+                              SCROLLBAR_THUMB_STYLE_FLAG_BORDER_LEFT |
+                              SCROLLBAR_THUMB_STYLE_FLAG_BORDER_RIGHT;
+    GUI.reapplyStylesheet = true;
+}
+
+//---
+
+_EXPORT void NU_SCROLLBAR_THUMB_BORDER_TOP(uint8_t value) {
+    StylesheetScrollThumbStyle* baseThumb = &GUI.stylesheet.scrollbarStyle.baseThumb;
+    StylesheetScrollThumbStyle* hoverThumb = &GUI.stylesheet.scrollbarStyle.hoverThumb;
+    StylesheetScrollThumbStyle* pressThumb = &GUI.stylesheet.scrollbarStyle.pressThumb;
+    ScrollbarThumb_SetBaseValue(&baseThumb->thumbBorderTop, &hoverThumb->thumbBorderTop, &pressThumb->thumbBorderTop, SCROLLBAR_THUMB_STYLE_FLAG_BORDER_TOP, value);
+    GUI.reapplyStylesheet = true;
+}
+
+_EXPORT void NU_SCROLLBAR_THUMB_HOVER_BORDER_TOP(uint8_t value) {
+    StylesheetScrollThumbStyle* hoverThumb = &GUI.stylesheet.scrollbarStyle.hoverThumb;
+    hoverThumb->thumbBorderTop = value;
+    hoverThumb->styleFlags |= SCROLLBAR_THUMB_STYLE_FLAG_BORDER_TOP;
+    GUI.reapplyStylesheet = true;
+}
+
+_EXPORT void NU_SCROLLBAR_THUMB_PRESS_BORDER_TOP(uint8_t value) {
+    StylesheetScrollThumbStyle* pressThumb = &GUI.stylesheet.scrollbarStyle.pressThumb;
+    pressThumb->thumbBorderTop = value;
+    pressThumb->styleFlags |= SCROLLBAR_THUMB_STYLE_FLAG_BORDER_TOP;
+    GUI.reapplyStylesheet = true;
+}
+
+//---
+
+_EXPORT void NU_SCROLLBAR_THUMB_BORDER_BOTTOM(uint8_t value) {
+    StylesheetScrollThumbStyle* baseThumb = &GUI.stylesheet.scrollbarStyle.baseThumb;
+    StylesheetScrollThumbStyle* hoverThumb = &GUI.stylesheet.scrollbarStyle.hoverThumb;
+    StylesheetScrollThumbStyle* pressThumb = &GUI.stylesheet.scrollbarStyle.pressThumb;
+    ScrollbarThumb_SetBaseValue(&baseThumb->thumbBorderBottom, &hoverThumb->thumbBorderBottom, &pressThumb->thumbBorderBottom, SCROLLBAR_THUMB_STYLE_FLAG_BORDER_BOTTOM, value);
+    GUI.reapplyStylesheet = true;
+}
+
+_EXPORT void NU_SCROLLBAR_THUMB_HOVER_BORDER_BOTTOM(uint8_t value) {
+    StylesheetScrollThumbStyle* hoverThumb = &GUI.stylesheet.scrollbarStyle.hoverThumb;
+    hoverThumb->thumbBorderBottom = value;
+    hoverThumb->styleFlags |= SCROLLBAR_THUMB_STYLE_FLAG_BORDER_BOTTOM;
+    GUI.reapplyStylesheet = true;
+}
+
+_EXPORT void NU_SCROLLBAR_THUMB_PRESS_BORDER_BOTTOM(uint8_t value) {
+    StylesheetScrollThumbStyle* pressThumb = &GUI.stylesheet.scrollbarStyle.pressThumb;
+    pressThumb->thumbBorderBottom = value;
+    pressThumb->styleFlags |= SCROLLBAR_THUMB_STYLE_FLAG_BORDER_BOTTOM;
+    GUI.reapplyStylesheet = true;
+}
+
+//---
+
+_EXPORT void NU_SCROLLBAR_THUMB_BORDER_LEFT(uint8_t value) {
+    StylesheetScrollThumbStyle* baseThumb = &GUI.stylesheet.scrollbarStyle.baseThumb;
+    StylesheetScrollThumbStyle* hoverThumb = &GUI.stylesheet.scrollbarStyle.hoverThumb;
+    StylesheetScrollThumbStyle* pressThumb = &GUI.stylesheet.scrollbarStyle.pressThumb;
+    ScrollbarThumb_SetBaseValue(&baseThumb->thumbBorderLeft, &hoverThumb->thumbBorderLeft, &pressThumb->thumbBorderLeft, SCROLLBAR_THUMB_STYLE_FLAG_BORDER_LEFT, value);
+    GUI.reapplyStylesheet = true;
+}
+
+_EXPORT void NU_SCROLLBAR_THUMB_HOVER_BORDER_LEFT(uint8_t value) {
+    StylesheetScrollThumbStyle* hoverThumb = &GUI.stylesheet.scrollbarStyle.hoverThumb;
+    hoverThumb->thumbBorderLeft = value;
+    hoverThumb->styleFlags |= SCROLLBAR_THUMB_STYLE_FLAG_BORDER_LEFT;
+    GUI.reapplyStylesheet = true;
+}
+
+_EXPORT void NU_SCROLLBAR_THUMB_PRESS_BORDER_LEFT(uint8_t value) {
+    StylesheetScrollThumbStyle* pressThumb = &GUI.stylesheet.scrollbarStyle.pressThumb;
+    pressThumb->thumbBorderLeft = value;
+    pressThumb->styleFlags |= SCROLLBAR_THUMB_STYLE_FLAG_BORDER_LEFT;
+    GUI.reapplyStylesheet = true;
+}
+
+//---
+
+
+_EXPORT void NU_SCROLLBAR_THUMB_BORDER_RIGHT(uint8_t value) {
+    StylesheetScrollThumbStyle* baseThumb = &GUI.stylesheet.scrollbarStyle.baseThumb;
+    StylesheetScrollThumbStyle* hoverThumb = &GUI.stylesheet.scrollbarStyle.hoverThumb;
+    StylesheetScrollThumbStyle* pressThumb = &GUI.stylesheet.scrollbarStyle.pressThumb;
+    ScrollbarThumb_SetBaseValue(&baseThumb->thumbBorderRight, &hoverThumb->thumbBorderRight, &pressThumb->thumbBorderRight, SCROLLBAR_THUMB_STYLE_FLAG_BORDER_RIGHT, value);
+    GUI.reapplyStylesheet = true;
+}
+
+_EXPORT void NU_SCROLLBAR_THUMB_HOVER_BORDER_RIGHT(uint8_t value) {
+    StylesheetScrollThumbStyle* hoverThumb = &GUI.stylesheet.scrollbarStyle.hoverThumb;
+    hoverThumb->thumbBorderRight = value;
+    hoverThumb->styleFlags |= SCROLLBAR_THUMB_STYLE_FLAG_BORDER_RIGHT;
+    GUI.reapplyStylesheet = true;
+}
+
+_EXPORT void NU_SCROLLBAR_THUMB_PRESS_BORDER_RIGHT(uint8_t value) {
+    StylesheetScrollThumbStyle* pressThumb = &GUI.stylesheet.scrollbarStyle.pressThumb;
+    pressThumb->thumbBorderRight = value;
+    pressThumb->styleFlags |= SCROLLBAR_THUMB_STYLE_FLAG_BORDER_RIGHT;
+    GUI.reapplyStylesheet = true;
+}
+
+//---
+
+_EXPORT void NU_SCROLLBAR_THUMB_BORDER_RADIUS(uint8_t value) {
+    StylesheetScrollThumbStyle* baseThumb = &GUI.stylesheet.scrollbarStyle.baseThumb;
+    StylesheetScrollThumbStyle* hoverThumb = &GUI.stylesheet.scrollbarStyle.hoverThumb;
+    StylesheetScrollThumbStyle* pressThumb = &GUI.stylesheet.scrollbarStyle.pressThumb;
+    ScrollbarThumb_SetBaseValue(&baseThumb->thumbBorderRadiusTl, &hoverThumb->thumbBorderRadiusTl, &pressThumb->thumbBorderRadiusTl, SCROLLBAR_THUMB_STYLE_FLAG_BORDER_RADIUS_TL, value);
+    ScrollbarThumb_SetBaseValue(&baseThumb->thumbBorderRadiusTr, &hoverThumb->thumbBorderRadiusTr, &pressThumb->thumbBorderRadiusTr, SCROLLBAR_THUMB_STYLE_FLAG_BORDER_RADIUS_TR, value);
+    ScrollbarThumb_SetBaseValue(&baseThumb->thumbBorderRadiusBl, &hoverThumb->thumbBorderRadiusBl, &pressThumb->thumbBorderRadiusBl, SCROLLBAR_THUMB_STYLE_FLAG_BORDER_RADIUS_BL, value);
+    ScrollbarThumb_SetBaseValue(&baseThumb->thumbBorderRadiusBr, &hoverThumb->thumbBorderRadiusBr, &pressThumb->thumbBorderRadiusBr, SCROLLBAR_THUMB_STYLE_FLAG_BORDER_RADIUS_BR, value);
+    GUI.reapplyStylesheet = true;
+}
+
+_EXPORT void NU_SCROLLBAR_THUMB_HOVER_BORDER_RADIUS(uint8_t value) {
+    StylesheetScrollThumbStyle* hoverThumb = &GUI.stylesheet.scrollbarStyle.hoverThumb;
+    hoverThumb->thumbBorderRadiusTl = value;
+    hoverThumb->thumbBorderRadiusTr = value;
+    hoverThumb->thumbBorderRadiusBl = value;
+    hoverThumb->thumbBorderRadiusBr = value;
+    hoverThumb->styleFlags |= SCROLLBAR_THUMB_STYLE_FLAG_BORDER_RADIUS_TL |
+                              SCROLLBAR_THUMB_STYLE_FLAG_BORDER_RADIUS_TR |
+                              SCROLLBAR_THUMB_STYLE_FLAG_BORDER_RADIUS_BL |
+                              SCROLLBAR_THUMB_STYLE_FLAG_BORDER_RADIUS_BR;
+    GUI.reapplyStylesheet = true;
+}
+
+_EXPORT void NU_SCROLLBAR_THUMB_PRESS_BORDER_RADIUS(uint8_t value) {
+    StylesheetScrollThumbStyle* pressThumb = &GUI.stylesheet.scrollbarStyle.pressThumb;
+    pressThumb->thumbBorderRadiusTl = value;
+    pressThumb->thumbBorderRadiusTr = value;
+    pressThumb->thumbBorderRadiusBl = value;
+    pressThumb->thumbBorderRadiusBr = value;
+    pressThumb->styleFlags |= SCROLLBAR_THUMB_STYLE_FLAG_BORDER_RADIUS_TL |
+                              SCROLLBAR_THUMB_STYLE_FLAG_BORDER_RADIUS_TR |
+                              SCROLLBAR_THUMB_STYLE_FLAG_BORDER_RADIUS_BL |
+                              SCROLLBAR_THUMB_STYLE_FLAG_BORDER_RADIUS_BR;
+    GUI.reapplyStylesheet = true;
+}
+
+//---
+
+_EXPORT void NU_SCROLLBAR_THUMB_BORDER_RADIUS_TOP_LEFT(uint8_t value) {
+    StylesheetScrollThumbStyle* baseThumb = &GUI.stylesheet.scrollbarStyle.baseThumb;
+    StylesheetScrollThumbStyle* hoverThumb = &GUI.stylesheet.scrollbarStyle.hoverThumb;
+    StylesheetScrollThumbStyle* pressThumb = &GUI.stylesheet.scrollbarStyle.pressThumb;
+    ScrollbarThumb_SetBaseValue(&baseThumb->thumbBorderRadiusTl, &hoverThumb->thumbBorderRadiusTl, &pressThumb->thumbBorderRadiusTl, SCROLLBAR_THUMB_STYLE_FLAG_BORDER_RADIUS_TL, value);
+    GUI.reapplyStylesheet = true;
+}
+
+_EXPORT void NU_SCROLLBAR_THUMB_HOVER_BORDER_RADIUS_TOP_LEFT(uint8_t value) {
+    StylesheetScrollThumbStyle* hoverThumb = &GUI.stylesheet.scrollbarStyle.hoverThumb;
+    hoverThumb->thumbBorderRadiusTl = value;
+    hoverThumb->styleFlags |= SCROLLBAR_THUMB_STYLE_FLAG_BORDER_RADIUS_TL;
+    GUI.reapplyStylesheet = true;
+}
+
+_EXPORT void NU_SCROLLBAR_THUMB_PRESS_BORDER_RADIUS_TOP_LEFT(uint8_t value) {
+    StylesheetScrollThumbStyle* pressThumb = &GUI.stylesheet.scrollbarStyle.pressThumb;
+    pressThumb->thumbBorderRadiusTl = value;
+    pressThumb->styleFlags |= SCROLLBAR_THUMB_STYLE_FLAG_BORDER_RADIUS_TL;
+    GUI.reapplyStylesheet = true;
+}
+
+//---
+
+_EXPORT void NU_SCROLLBAR_THUMB_BORDER_RADIUS_TOP_RIGHT(uint8_t value) {
+    StylesheetScrollThumbStyle* baseThumb = &GUI.stylesheet.scrollbarStyle.baseThumb;
+    StylesheetScrollThumbStyle* hoverThumb = &GUI.stylesheet.scrollbarStyle.hoverThumb;
+    StylesheetScrollThumbStyle* pressThumb = &GUI.stylesheet.scrollbarStyle.pressThumb;
+    ScrollbarThumb_SetBaseValue(&baseThumb->thumbBorderRadiusTr, &hoverThumb->thumbBorderRadiusTr, &pressThumb->thumbBorderRadiusTr, SCROLLBAR_THUMB_STYLE_FLAG_BORDER_RADIUS_TR, value);
+    GUI.reapplyStylesheet = true;
+}
+
+_EXPORT void NU_SCROLLBAR_THUMB_HOVER_BORDER_RADIUS_TOP_RIGHT(uint8_t value) {
+    StylesheetScrollThumbStyle* hoverThumb = &GUI.stylesheet.scrollbarStyle.hoverThumb;
+    hoverThumb->thumbBorderRadiusTr = value;
+    hoverThumb->styleFlags |= SCROLLBAR_THUMB_STYLE_FLAG_BORDER_RADIUS_TR;
+    GUI.reapplyStylesheet = true;
+}
+
+_EXPORT void NU_SCROLLBAR_THUMB_PRESS_BORDER_RADIUS_TOP_RIGHT(uint8_t value) {
+    StylesheetScrollThumbStyle* pressThumb = &GUI.stylesheet.scrollbarStyle.pressThumb;
+    pressThumb->thumbBorderRadiusTr = value;
+    pressThumb->styleFlags |= SCROLLBAR_THUMB_STYLE_FLAG_BORDER_RADIUS_TR;
+    GUI.reapplyStylesheet = true;
+}
+
+//---
+
+_EXPORT void NU_SCROLLBAR_THUMB_BORDER_RADIUS_BOTTOM_LEFT(uint8_t value) {
+    StylesheetScrollThumbStyle* baseThumb = &GUI.stylesheet.scrollbarStyle.baseThumb;
+    StylesheetScrollThumbStyle* hoverThumb = &GUI.stylesheet.scrollbarStyle.hoverThumb;
+    StylesheetScrollThumbStyle* pressThumb = &GUI.stylesheet.scrollbarStyle.pressThumb;
+    ScrollbarThumb_SetBaseValue(&baseThumb->thumbBorderRadiusBl, &hoverThumb->thumbBorderRadiusBl, &pressThumb->thumbBorderRadiusBl, SCROLLBAR_THUMB_STYLE_FLAG_BORDER_RADIUS_BL, value);
+    GUI.reapplyStylesheet = true;
+}
+
+_EXPORT void NU_SCROLLBAR_THUMB_HOVER_BORDER_RADIUS_BOTTOM_LEFT(uint8_t value) {
+    StylesheetScrollThumbStyle* hoverThumb = &GUI.stylesheet.scrollbarStyle.hoverThumb;
+    hoverThumb->thumbBorderRadiusBl = value;
+    hoverThumb->styleFlags |= SCROLLBAR_THUMB_STYLE_FLAG_BORDER_RADIUS_BL;
+    GUI.reapplyStylesheet = true;
+}
+
+_EXPORT void NU_SCROLLBAR_THUMB_PRESS_BORDER_RADIUS_BOTTOM_LEFT(uint8_t value) {
+    StylesheetScrollThumbStyle* pressThumb = &GUI.stylesheet.scrollbarStyle.pressThumb;
+    pressThumb->thumbBorderRadiusBl = value;
+    pressThumb->styleFlags |= SCROLLBAR_THUMB_STYLE_FLAG_BORDER_RADIUS_BL;
+    GUI.reapplyStylesheet = true;
+}
+
+//---
+
+_EXPORT void NU_SCROLLBAR_THUMB_BORDER_RADIUS_BOTTOM_RIGHT(uint8_t value) {
+    StylesheetScrollThumbStyle* baseThumb = &GUI.stylesheet.scrollbarStyle.baseThumb;
+    StylesheetScrollThumbStyle* hoverThumb = &GUI.stylesheet.scrollbarStyle.hoverThumb;
+    StylesheetScrollThumbStyle* pressThumb = &GUI.stylesheet.scrollbarStyle.pressThumb;
+    ScrollbarThumb_SetBaseValue(&baseThumb->thumbBorderRadiusBr, &hoverThumb->thumbBorderRadiusBr, &pressThumb->thumbBorderRadiusBr, SCROLLBAR_THUMB_STYLE_FLAG_BORDER_RADIUS_BR, value);
+    GUI.reapplyStylesheet = true;
+}
+
+_EXPORT void NU_SCROLLBAR_THUMB_HOVER_BORDER_RADIUS_BOTTOM_RIGHT(uint8_t value) {
+    StylesheetScrollThumbStyle* hoverThumb = &GUI.stylesheet.scrollbarStyle.hoverThumb;
+    hoverThumb->thumbBorderRadiusBr = value;
+    hoverThumb->styleFlags |= SCROLLBAR_THUMB_STYLE_FLAG_BORDER_RADIUS_BR;
+    GUI.reapplyStylesheet = true;
+}
+
+_EXPORT void NU_SCROLLBAR_THUMB_PRESS_BORDER_RADIUS_BOTTOM_RIGHT(uint8_t value) {
+    StylesheetScrollThumbStyle* pressThumb = &GUI.stylesheet.scrollbarStyle.pressThumb;
+    pressThumb->thumbBorderRadiusBr = value;
+    pressThumb->styleFlags |= SCROLLBAR_THUMB_STYLE_FLAG_BORDER_RADIUS_BR;
+    GUI.reapplyStylesheet = true;
+}
+
+//---
+
+_EXPORT void NU_SCROLLBAR_THUMB_BACKGROUND(NuColor color) {
+    StylesheetScrollThumbStyle* baseThumb = &GUI.stylesheet.scrollbarStyle.baseThumb;
+    StylesheetScrollThumbStyle* hoverThumb = &GUI.stylesheet.scrollbarStyle.hoverThumb;
+    StylesheetScrollThumbStyle* pressThumb = &GUI.stylesheet.scrollbarStyle.pressThumb;
+    baseThumb->thumbBackgroundR = color.r;
+    baseThumb->thumbBackgroundG = color.g;
+    baseThumb->thumbBackgroundB = color.b;
+    baseThumb->thumbBackgroundA = 255;
+
+    if (!(hoverThumb->styleFlags & SCROLLBAR_THUMB_STYLE_FLAG_BACKGROUND)) {
+        hoverThumb->thumbBackgroundR = color.r;
+        hoverThumb->thumbBackgroundG = color.g;
+        hoverThumb->thumbBackgroundB = color.b;
+        hoverThumb->thumbBackgroundA = 255;
+    }
+    if (!(pressThumb->styleFlags & SCROLLBAR_THUMB_STYLE_FLAG_BACKGROUND)) {
+        pressThumb->thumbBackgroundR = color.r;
+        pressThumb->thumbBackgroundG = color.g;
+        pressThumb->thumbBackgroundB = color.b;
+        pressThumb->thumbBackgroundA = 255;
+    }
+    GUI.reapplyStylesheet = true;
+}
+
+_EXPORT void NU_SCROLLBAR_THUMB_HOVER_BACKGROUND(NuColor color) {
+    StylesheetScrollThumbStyle* hoverThumb = &GUI.stylesheet.scrollbarStyle.hoverThumb;
+    hoverThumb->thumbBackgroundR = color.r;
+    hoverThumb->thumbBackgroundG = color.g;
+    hoverThumb->thumbBackgroundB = color.b;
+    hoverThumb->thumbBackgroundA = 255;
+    hoverThumb->styleFlags |= SCROLLBAR_THUMB_STYLE_FLAG_BACKGROUND;
+    GUI.reapplyStylesheet = true;
+}
+
+_EXPORT void NU_SCROLLBAR_THUMB_PRESS_BACKGROUND(NuColor color) {
+    StylesheetScrollThumbStyle* pressThumb = &GUI.stylesheet.scrollbarStyle.pressThumb;
+    pressThumb->thumbBackgroundR = color.r;
+    pressThumb->thumbBackgroundG = color.g;
+    pressThumb->thumbBackgroundB = color.b;
+    pressThumb->thumbBackgroundA = 255;
+    pressThumb->styleFlags |= SCROLLBAR_THUMB_STYLE_FLAG_BACKGROUND;
+    GUI.reapplyStylesheet = true;
+}
+
+//---
+
+_EXPORT void NU_SCROLLBAR_THUMB_BORDER_COLOR(NuColor color) {
+    StylesheetScrollThumbStyle* baseThumb = &GUI.stylesheet.scrollbarStyle.baseThumb;
+    StylesheetScrollThumbStyle* hoverThumb = &GUI.stylesheet.scrollbarStyle.hoverThumb;
+    StylesheetScrollThumbStyle* pressThumb = &GUI.stylesheet.scrollbarStyle.pressThumb;
+    baseThumb->thumbBorderR = color.r;
+    baseThumb->thumbBorderG = color.g;
+    baseThumb->thumbBorderB = color.b;
+    baseThumb->thumbBorderA = 255;
+
+    if (!(hoverThumb->styleFlags & SCROLLBAR_THUMB_STYLE_FLAG_BORDER_COLOUR)) {
+        hoverThumb->thumbBorderR = color.r;
+        hoverThumb->thumbBorderG = color.g;
+        hoverThumb->thumbBorderB = color.b;
+        hoverThumb->thumbBorderA = 255;
+    }
+    if (!(pressThumb->styleFlags & SCROLLBAR_THUMB_STYLE_FLAG_BORDER_COLOUR)) {
+        pressThumb->thumbBorderR = color.r;
+        pressThumb->thumbBorderG = color.g;
+        pressThumb->thumbBorderB = color.b;
+        hoverThumb->thumbBorderA = 255;
+    }
+    GUI.reapplyStylesheet = true;
+}
+
+_EXPORT void NU_SCROLLBAR_THUMB_HOVER_BORDER_COLOR(NuColor color) {
+    StylesheetScrollThumbStyle* hoverThumb = &GUI.stylesheet.scrollbarStyle.hoverThumb;
+    hoverThumb->thumbBorderR = color.r;
+    hoverThumb->thumbBorderG = color.g;
+    hoverThumb->thumbBorderB = color.b;
+    hoverThumb->thumbBorderA = 255;
+    hoverThumb->styleFlags |= SCROLLBAR_THUMB_STYLE_FLAG_BORDER_COLOUR;
+    GUI.reapplyStylesheet = true;
+}
+
+_EXPORT void NU_SCROLLBAR_THUMB_PRESS_BORDER_COLOR(NuColor color) {
+    StylesheetScrollThumbStyle* pressThumb = &GUI.stylesheet.scrollbarStyle.pressThumb;
+    pressThumb->thumbBorderR = color.r;
+    pressThumb->thumbBorderG = color.g;
+    pressThumb->thumbBorderB = color.b;
+    pressThumb->thumbBorderA = 255;
+    pressThumb->styleFlags |= SCROLLBAR_THUMB_STYLE_FLAG_BORDER_COLOUR;
+    GUI.reapplyStylesheet = true;
+}
+
+//---
+
+_EXPORT void NU_SCROLLBAR_TRACK_PADDING(uint8_t value) {
+    Stylesheet_Scrollbar_Style* track = &GUI.stylesheet.scrollbarStyle;
+    track->trackPadTop = value;
+    track->trackPadBottom = value;
+    track->trackPadLeft = value;
+    track->trackPadRight = value;
+    GUI.reapplyStylesheet = true;
+}
+
+_EXPORT void NU_SCROLLBAR_TRACK_PADDING_TOP(uint8_t value) {
+    Stylesheet_Scrollbar_Style* track = &GUI.stylesheet.scrollbarStyle;
+    track->trackPadTop = value;
+    GUI.reapplyStylesheet = true;
+}
+
+_EXPORT void NU_SCROLLBAR_TRACK_PADDING_BOTTOM(uint8_t value) {
+    Stylesheet_Scrollbar_Style* track = &GUI.stylesheet.scrollbarStyle;
+    track->trackPadBottom = value;
+    GUI.reapplyStylesheet = true;
+}
+
+_EXPORT void NU_SCROLLBAR_TRACK_PADDING_LEFT(uint8_t value) {
+    Stylesheet_Scrollbar_Style* track = &GUI.stylesheet.scrollbarStyle;
+    track->trackPadLeft = value;
+    GUI.reapplyStylesheet = true;
+}
+
+_EXPORT void NU_SCROLLBAR_TRACK_PADDING_RIGHT(uint8_t value) {
+    Stylesheet_Scrollbar_Style* track = &GUI.stylesheet.scrollbarStyle;
+    track->trackPadRight = value;
+    GUI.reapplyStylesheet = true;
+}
+
+//---
+
+_EXPORT void NU_SCROLLBAR_TRACK_BORDER_TOP(uint8_t value) {
+    Stylesheet_Scrollbar_Style* track = &GUI.stylesheet.scrollbarStyle;
+    track->trackBorderTop = value;
+    GUI.reapplyStylesheet = true;
+}
+
+_EXPORT void NU_SCROLLBAR_TRACK_BORDER_BOTTOM(uint8_t value) {
+    Stylesheet_Scrollbar_Style* track = &GUI.stylesheet.scrollbarStyle;
+    track->trackBorderBottom = value;
+    GUI.reapplyStylesheet = true;
+}
+
+_EXPORT void NU_SCROLLBAR_TRACK_BORDER_LEFT(uint8_t value) {
+    Stylesheet_Scrollbar_Style* track = &GUI.stylesheet.scrollbarStyle;
+    track->trackBorderLeft = value;
+    GUI.reapplyStylesheet = true;
+}
+
+_EXPORT void NU_SCROLLBAR_TRACK_BORDER_RIGHT(uint8_t value) {
+    Stylesheet_Scrollbar_Style* track = &GUI.stylesheet.scrollbarStyle;
+    track->trackBorderRight = value;
+    GUI.reapplyStylesheet = true;
+}
+
+//---
+
+_EXPORT void NU_SCROLLBAR_TRACK_BORDER_RADIUS(uint8_t value) {
+    Stylesheet_Scrollbar_Style* track = &GUI.stylesheet.scrollbarStyle;
+    track->trackBorderRadiusTl = value;
+    track->trackBorderRadiusTr = value;
+    track->trackBorderRadiusBl = value;
+    track->trackBorderRadiusBr = value;
+    GUI.reapplyStylesheet = true;
+}
+
+_EXPORT void NU_SCROLLBAR_TRACK_BORDER_RADIUS_TOP_LEFT(uint8_t value) {
+    Stylesheet_Scrollbar_Style* track = &GUI.stylesheet.scrollbarStyle;
+    track->trackBorderRadiusTl = value;
+    GUI.reapplyStylesheet = true;
+}
+
+_EXPORT void NU_SCROLLBAR_TRACK_BORDER_RADIUS_TOP_RIGHT(uint8_t value) {
+    Stylesheet_Scrollbar_Style* track = &GUI.stylesheet.scrollbarStyle;
+    track->trackBorderRadiusTr = value;
+    GUI.reapplyStylesheet = true;
+}
+
+_EXPORT void NU_SCROLLBAR_TRACK_BORDER_RADIUS_BOTTOM_LEFT(uint8_t value) {
+    Stylesheet_Scrollbar_Style* track = &GUI.stylesheet.scrollbarStyle;
+    track->trackBorderRadiusBl = value;
+    GUI.reapplyStylesheet = true;
+}
+
+_EXPORT void NU_SCROLLBAR_TRACK_BORDER_RADIUS_BOTTOM_RIGHT(uint8_t value) {
+    Stylesheet_Scrollbar_Style* track = &GUI.stylesheet.scrollbarStyle;
+    track->trackBorderRadiusBr = value;
+    GUI.reapplyStylesheet = true;
+}
+
+//---
+
+_EXPORT void NU_SCROLLBAR_TRACK_BACKGROUND(NuColor color) {
+    Stylesheet_Scrollbar_Style* track = &GUI.stylesheet.scrollbarStyle;
+    track->trackBackgroundR = color.r;
+    track->trackBackgroundG = color.g;
+    track->trackBackgroundB = color.b;
+    track->trackBackgroundA = color.a;
+    GUI.reapplyStylesheet = true;
+}
+
+_EXPORT void NU_SCROLLBAR_TRACK_BORDER_COLOR(NuColor color) {
+    Stylesheet_Scrollbar_Style* track = &GUI.stylesheet.scrollbarStyle;
+    track->trackBorderR = color.r;
+    track->trackBorderG = color.g;
+    track->trackBorderB = color.b;
+    track->trackBorderA = color.a;
+    GUI.reapplyStylesheet = true;
+}
+
 // --------------------------
 // --- Type Style Getters ---
 // --------------------------
@@ -3156,7 +3694,8 @@ _EXPORT float NU_CANVAS_TEXT_HEIGHT(
     if (ctx) {
         CanvasTextLayer* layer = Array_Get(&ctx->textLayers, ctx->selectedTextLayerIdx);
         Font* font = Stylesheet_Get_Font(&GUI.stylesheet, layer->fontIdx);
-        return NU_Calculate_FreeText_Height_From_Wrap_Width(font, string, wrapWidth);
+        TextDimensions textDims = NU_CalculateWrappedTextDimensions(font, string, wrapWidth);
+        return textDims.width;
     }
     return 0.0f;
 }

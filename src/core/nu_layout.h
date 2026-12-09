@@ -1,23 +1,33 @@
 #pragma once
 
 #include "nu_scrollbar_calculations.h"
-static void NU_ApplyMinMaxWidthConstraint(Node* node)
-{
-    // Enforce max >= width >= min
-    node->base.width = min(max(node->base.width, node->base.minWidth), node->base.maxWidth);
 
-    // Enforce width >= preferred
-    node->base.width = max(node->base.width, node->base.preferredWidth);
+static inline void ApplyGrowMinMaxWidth(Node* node)
+{
+    if (node->base.width < node->base.minGrowWidth) node->base.width = node->base.minGrowWidth;
+    else if (node->base.width > node->base.maxGrowWidth) node->base.width = node->base.maxGrowWidth;
 }
 
-static void NU_ApplyMinMaxHeightConstraint(Node* node)
+static inline void ApplyGrowMinMaxHeight(Node* node)
 {
-    // Enforce max >= height >= min
-    node->base.height = min(max(node->base.height, node->base.minHeight), node->base.maxHeight);
-
-    // Enforce height >= preferred
-    node->base.height = max(node->base.height, node->base.preferredHeight);
+    if (node->base.height < node->base.minGrowHeight) node->base.height = node->base.minGrowHeight;
+    else if (node->base.height > node->base.maxGrowHeight) node->base.height = node->base.maxGrowHeight;
 }
+
+// 0.0f if the node grows horizontally
+static inline float32 NODE_EFFECTIVE_PREFERRED_WIDTH(Node* node)
+{
+    if (node->layoutFlags & GROW_HORIZONTAL) return 0;
+    return node->base.preferredWidth;
+}
+
+// 0.0f if the node grows vertically
+static inline float32 NODE_EFFECTIVE_PREFERRED_HEIGHT(Node* node)
+{
+    if (node->layoutFlags & GROW_VERTICAL) return 0;
+    return node->base.preferredHeight;
+}
+
 
 static void NU_InitDpiScales()
 {
@@ -36,7 +46,7 @@ static void NU_InitDpiScales()
     }
 }
 
-static void NU_Prepass(BreadthFirstSearch* bfs)
+static void NU_ResetAndComputeFitSizes(BreadthFirstSearch* bfs)
 {
     Node* node;
     while (BreadthFirstSearch_Next(bfs, &node)) {
@@ -56,103 +66,119 @@ static void NU_Prepass(BreadthFirstSearch* bfs)
             node->stateFlags |= STATE_FLAG_POS_ABSOLUTE;
         }
 
+        // Compute border + pad width / height
+        float borderPadWidth = NODE_BORDER_PAD_WIDTH(node);
+        float borderPadHeight = NODE_BORDER_PAD_HEIGHT(node);
+
+        // Ensure grow min max constraints are logical
+        // Ensure: min grow size > borderAndPad
+        // Ensure: max grow size > min grow size
+        if (node->layoutFlags & GROW_HORIZONTAL) {
+            node->base.minGrowWidth = max(node->base.minGrowWidth, borderPadWidth);
+            node->base.maxGrowWidth = max(node->base.minGrowWidth, node->base.maxGrowWidth);
+        }
+        if (node->layoutFlags & GROW_VERTICAL) {
+            node->base.minGrowHeight = max(node->base.minGrowHeight, borderPadHeight);
+            node->base.maxGrowHeight = max(node->base.minGrowHeight, node->base.maxGrowHeight);
+        }
+
         // Reset position and content size
         node->base.x = 0.0f;
         node->base.y = 0.0f;
+        node->base.width = 0.0f;
+        node->base.height = 0.0f;
         node->base.contentWidth = 0.0f;
         node->base.contentHeight = 0.0f;
 
-        // If node is window set content width / height equal to window dimensions AND get the inverseDpiScale
         if (node->type == NU_TYPE_WINDOW) {
             int winWidth, winHeight;
             Window* window = DisplayManager_GetNodeWindow(&GUI.displayManager, node);
             SDL_Window* sdlWin = window->sdlWin;
             SDL_GetWindowSize(sdlWin, &winWidth, &winHeight);
-            node->base.minWidth = winWidth;
-            node->base.maxWidth = winWidth;
+            node->base.width = winWidth;
+            node->base.height = winHeight;
+            node->base.minGrowWidth = winWidth;
+            node->base.maxGrowWidth = winWidth;
             node->base.preferredWidth = winWidth;
-            node->base.minHeight = winHeight;
-            node->base.maxHeight = winHeight;
+            node->base.minGrowHeight = winHeight;
+            node->base.maxGrowHeight = winHeight;
             node->base.preferredHeight = winHeight;
             node->inverseDpiScaleMinusOne = (1.0f / window->renderScale) - 1.0f;
         }
-        // Inherit inverseDpiScale from parent
         else {
+            // Inherit inverseDpiScale from parent
             node->inverseDpiScaleMinusOne = node->parent->inverseDpiScaleMinusOne;
-        }
 
-        // Compute border + pad width / height
-        float borderPadWidth = NODE_BORDER_PAD_WIDTH(node);
-        float borderPadHeight = NODE_BORDER_PAD_HEIGHT(node);
+            if (node->type == NU_TYPE_IMAGE) {
+                // Get image dimensions
+                uint16 wPx, hPx;
+                ImageResourceManager_GetImageSize(&GUI.imageResourceManager, node->special.image.imageHandle, &wPx, &hPx);
+                float wFl = (float)(wPx) * (node->inverseDpiScaleMinusOne + 1.0f);
+                float hFl = (float)(hPx) * (node->inverseDpiScaleMinusOne + 1.0f);
+                const bool wIntrinsic = (node->special.image.widthDimType  == IMAGE_DIM_INTRINSIC);
+                const bool hIntrinsic = (node->special.image.heightDimType == IMAGE_DIM_INTRINSIC);
+                const bool wAspect = (node->special.image.widthDimType  == IMAGE_DIM_ASPECT);
+                const bool hAspect = (node->special.image.heightDimType == IMAGE_DIM_ASPECT);
+                const float aspect = (hFl > 0) ? (wFl / hFl) : 1.0f;
 
-        // Compute content width / height for special node types
-        if (node->type == NU_TYPE_IMAGE)
-        {
-            // Get image dimensions
-            uint16 wPx, hPx;
-            ImageResourceManager_GetImageSize(&GUI.imageResourceManager, node->special.image.imageHandle, &wPx, &hPx);
-            float wFl = (float)(wPx) * (node->inverseDpiScaleMinusOne + 1.0f);
-            float hFl = (float)(hPx) * (node->inverseDpiScaleMinusOne + 1.0f);
+                float contentW = 0.0f;
+                float contentH = 0.0f;
 
-            const bool wIntrinsic = (node->special.image.widthDimType  == IMAGE_DIM_INTRINSIC);
-            const bool hIntrinsic = (node->special.image.heightDimType == IMAGE_DIM_INTRINSIC);
-            const bool wAspect = (node->special.image.widthDimType  == IMAGE_DIM_ASPECT);
-            const bool hAspect = (node->special.image.heightDimType == IMAGE_DIM_ASPECT);
-            const float aspect = (hFl > 0) ? (wFl / hFl) : 1.0f;
+                // Both aspect? -> render both intrisic
+                if (wAspect && hAspect) {
+                    contentW = wFl;
+                    contentH = hFl;
+                }
+                else {
+                    // Intrinsic axes come straight from the image.
+                    if (wIntrinsic) contentW = wFl;
+                    if (hIntrinsic) contentH = hFl;
 
-            float contentW = 0.0f;
-            float contentH = 0.0f;
+                    // Derrive aspect width / height from other (non aspect) dimension
+                    if (wAspect) {
+                        float innerHeight = hIntrinsic ? hFl : (NODE_EFFECTIVE_PREFERRED_HEIGHT(node) - borderPadHeight);
+                        contentW = innerHeight * aspect;
+                    }
+                    if (hAspect) {
+                        float innerWidth = wIntrinsic ? wFl : (NODE_EFFECTIVE_PREFERRED_WIDTH(node) - borderPadWidth);
+                        contentH = innerWidth / aspect;
+                    }
+                }
+                node->base.contentWidth  = contentW;
+                node->base.contentHeight = contentH;
+            }
+            else if (NODE_HAS_TEXT_CONTENT(node)) {
+                Font* font = Stylesheet_Get_Font(&GUI.stylesheet, node->fontIdx);
 
-            // Both aspect? -> render both intrisic
-            if (wAspect && hAspect) {
-                contentW = wFl;
-                contentH = hFl;
+                // If text will grow horizontally
+                // The fit size width must derrive from min wrap width
+                if (node->layoutFlags & GROW_HORIZONTAL) {
+                    float32 minWrapWidth = NU_Calculate_Text_Min_Wrap_Width(font, node->special.text.textContent);
+                    node->base.contentWidth = minWrapWidth;
+                    node->base.minGrowWidth = max(node->base.minGrowWidth, minWrapWidth + borderPadWidth); // Min grow width cannot be < text min wrap width
+                }
+                // Set content width to unwrapped text width
+                // Set width to
+                else {
+                    float unwrappedTextWidth = NU_Calculate_Text_Unwrapped_Width(font, node->special.text.textContent);
+                    node->base.contentWidth = unwrappedTextWidth;
+                    node->base.width = NODE_EFFECTIVE_PREFERRED_WIDTH(node);
+                }
+            }
+            else if (node->type == NU_TYPE_INPUT) {
+                Font* font = Stylesheet_Get_Font(&GUI.stylesheet, node->fontIdx);
+                node->base.contentHeight = Font_LogicalLineHeight(font);
             }
             else {
-                // Intrinsic axes come straight from the image.
-                if (wIntrinsic) contentW = wFl;
-                if (hIntrinsic) contentH = hFl;
-
-                // Derrive aspect width / height from other (non aspect) dimension
-                if (wAspect) {
-                    float innerHeight = hIntrinsic ? hFl : (node->base.preferredHeight - borderPadHeight);
-                    contentW = innerHeight * aspect;
-                }
-                if (hAspect) {
-                    float innerWidth = wIntrinsic ? wFl : (node->base.preferredWidth - borderPadWidth);
-                    contentH = innerWidth / aspect;
-                }
+                // Preferred size
+                node->base.width = NODE_EFFECTIVE_PREFERRED_WIDTH(node);
+                node->base.height = NODE_EFFECTIVE_PREFERRED_HEIGHT(node);
             }
-            node->base.contentWidth  = contentW;
-            node->base.contentHeight = contentH;
-        }
-        else if (NODE_HAS_TEXT_CONTENT(node)) {
-            Font* font = Stylesheet_Get_Font(&GUI.stylesheet, node->fontIdx);
-            float text_width = NU_Calculate_Text_Unwrapped_Width(font, node->special.text.textContent);
-            node->base.contentWidth = text_width;
-        }
-        else if (node->type == NU_TYPE_INPUT) {
-            Font* font = Stylesheet_Get_Font(&GUI.stylesheet, node->fontIdx);
-            node->base.contentHeight = Font_LogicalLineHeight(font);
         }
 
-        // Enforce constraint -> min >= borderAndPad
-        node->base.minWidth = max(node->base.minWidth, borderPadWidth);
-        node->base.minHeight = max(node->base.minHeight, borderPadHeight);
-
-        // Enforce constraint -> max >= min
-        node->base.maxWidth = max(node->base.maxWidth, node->base.minWidth);
-        node->base.maxHeight = max(node->base.maxHeight, node->base.minHeight);
-
-        // Enforce constraints -> pref >= min && pref <= max
-        float clampedPrefWidth  = min(max(node->base.preferredWidth,  node->base.minWidth),  node->base.maxWidth);
-        float clampedPrefHeight = min(max(node->base.preferredHeight, node->base.minHeight), node->base.maxHeight);
-
-        // Compute initial width / height
-        float initialWidth = max(clampedPrefWidth, node->base.contentWidth + borderPadWidth);
-        float initialHeight = max(clampedPrefHeight, node->base.contentHeight + borderPadHeight);
-        node->base.width = initialWidth;
-        node->base.height = initialHeight;
+        // Always constrain min dimensions to this
+        node->base.width = max(node->base.width, node->base.contentWidth + borderPadWidth + V_SCROLLBAR_RESERVE_WIDTH(&GUI.stylesheet.scrollbarStyle, node));
+        node->base.height = max(node->base.height, node->base.contentHeight + borderPadHeight + H_SCROLLBAR_RESERVE_HEIGHT(&GUI.stylesheet.scrollbarStyle, node));
     }
 }
 
@@ -190,9 +216,8 @@ static void NU_PropagateChildWidthsToParents(ReverseBreadthFirstSearch* rbfs)
 
 
         // Recalculate width to account for content width
-        if (node->type != NU_TYPE_WINDOW && node->base.contentWidth > node->base.width) {
+        if (node->type != NU_TYPE_WINDOW && node->base.preferredWidth == 0) {
             node->base.width = node->base.contentWidth + NODE_BORDER_PAD_WIDTH(node) + V_SCROLLBAR_RESERVE_WIDTH(&GUI.stylesheet.scrollbarStyle, node);
-            NU_ApplyMinMaxWidthConstraint(node);
         }
     }
 }
@@ -228,16 +253,15 @@ static void NU_PropagateChildHeightsToParents(ReverseBreadthFirstSearch* rbfs)
         if (!is_layout_horizontal && visibleChildren > 0) node->base.contentHeight += (visibleChildren - 1) * node->base.gap;
 
         // Recalculate height to account for content height
-        if (node->type != NU_TYPE_WINDOW) {
+        if (node->type != NU_TYPE_WINDOW && node->base.preferredHeight == 0) {
             node->base.height = node->base.contentHeight + NODE_BORDER_PAD_HEIGHT(node) + H_SCROLLBAR_RESERVE_HEIGHT(&GUI.stylesheet.scrollbarStyle, node);
-            NU_ApplyMinMaxHeightConstraint(node);
         }
     }
 }
 
-static void NU_GrowShrinkChildWidths(Node* node)
+static void NU_GrowChildWidths(Node* node)
 {
-    float remainingWidth = node->base.width - NODE_BORDER_PAD_WIDTH(node);
+    float remainingWidth = node->base.width - NODE_BORDER_PAD_WIDTH(node) - V_SCROLLBAR_RESERVE_WIDTH(&GUI.stylesheet.scrollbarStyle, node);
 
     // ---------------------------------------------------------------------------------------
     // --- Expand widths of absolute elements if left and right distances are both defined ---
@@ -251,7 +275,7 @@ static void NU_GrowShrinkChildWidths(Node* node)
         {
             float expandedWidth = remainingWidth - child->base.left - child->base.right;
             if (expandedWidth > child->base.width) child->base.width = expandedWidth;
-            NU_ApplyMinMaxWidthConstraint(child);
+            ApplyGrowMinMaxWidth(child);
         }
 
         // move to the next child
@@ -272,7 +296,7 @@ static void NU_GrowShrinkChildWidths(Node* node)
                 remainingWidth > child->base.width)
             {
                 child->base.width = remainingWidth;
-                NU_ApplyMinMaxWidthConstraint(child);
+                ApplyGrowMinMaxWidth(child);
                 node->base.contentWidth = max(node->base.contentWidth, child->base.width);
             }
 
@@ -325,7 +349,7 @@ static void NU_GrowShrinkChildWidths(Node* node)
                 if (!NodeStateHidden(child) && child->type != NU_TYPE_WINDOW &&
                     !(child->layoutFlags & POSITION_ABSOLUTE) &&
                     (child->layoutFlags & GROW_HORIZONTAL) &&
-                    child->base.width < child->base.maxWidth)
+                    child->base.width < child->base.maxGrowWidth)
                 {
                     growable++;
                     if (child->base.width < smallest) {
@@ -359,10 +383,10 @@ static void NU_GrowShrinkChildWidths(Node* node)
                 if (!NodeStateHidden(child) && child->type != NU_TYPE_WINDOW &&
                     !(child->layoutFlags & POSITION_ABSOLUTE) &&
                     child->layoutFlags & GROW_HORIZONTAL &&
-                    child->base.width < child->base.maxWidth &&
+                    child->base.width < child->base.maxGrowWidth &&
                     child->base.width == smallest)
                 {
-                    float available = child->base.maxWidth - child->base.width;
+                    float available = child->base.maxGrowWidth - child->base.width;
                     float grow = min(width_to_add, available);
                     if (grow > 0.0f) {
                         node->base.contentWidth += grow;
@@ -377,80 +401,12 @@ static void NU_GrowShrinkChildWidths(Node* node)
             }
             if (!grew_any) break;
         }
-
-        // ----------------------------------------
-        // --- Shrink overgrown children (text) ---
-        // ----------------------------------------
-        while (remainingWidth < -0.01f)
-        {
-            // --------------------------------------------------------------
-            // --- determine smallest, second smallest and shrinkable count ---
-            // --------------------------------------------------------------
-            float largest = -1e20f;
-            float secondLargest = -1e30f;
-            int shrinkableCount = 0;
-
-            child = node->firstChild;
-            while (child) {
-                if (!NodeStateHidden(child) && child->type != NU_TYPE_WINDOW &&
-                    !(child->layoutFlags & POSITION_ABSOLUTE) &&
-                    (child->layoutFlags & GROW_HORIZONTAL) &&
-                    child->base.width > child->base.minWidth)
-                {
-                    shrinkableCount++;
-                    if (child->base.width > largest) {
-                        secondLargest = largest;
-                        largest = child->base.width;
-                    } else if (child->base.width > secondLargest) {
-                        secondLargest = child->base.width;
-                    }
-                }
-
-                // move to the next child
-                child = child->nextSibling;
-            }
-
-            // ---------------------------------
-            // --- Compute width to subtract ---
-            // ---------------------------------
-            float width_to_subtract = -remainingWidth / (float)shrinkableCount;
-            if (secondLargest < largest && secondLargest >= 0) {
-                width_to_subtract = min(width_to_subtract, largest - secondLargest);
-            }
-
-            // -------------------------------------------
-            // --- Shrink width of each eligible child ---
-            // -------------------------------------------
-            bool shrunk_any = false;
-            child = node->firstChild;
-            while (child) {
-                if (!NodeStateHidden(child) && child->type != NU_TYPE_WINDOW &&
-                    !(child->layoutFlags & POSITION_ABSOLUTE) &&
-                    (child->layoutFlags & GROW_HORIZONTAL) &&
-                    child->base.width > child->base.minWidth &&
-                    child->base.width == largest)
-                {
-                    float available = child->base.width - child->base.minWidth;
-                    float shrink = min(width_to_subtract, available);
-                    if (shrink > 0.0f) {
-                        node->base.contentWidth -= shrink;
-                        child->base.width -= shrink;
-                        remainingWidth += shrink;
-                        shrunk_any = true;
-                    }
-                }
-
-                // move to the next child
-                child = child->nextSibling;
-            }
-            if (!shrunk_any) break;
-        }
     }
 }
 
-static void NU_GrowShrinkChildHeights(Node* node)
+static void NU_GrowChildHeights(Node* node)
 {
-    float remainingHeight = node->base.height - NODE_BORDER_PAD_HEIGHT(node);
+    float remainingHeight = node->base.height - NODE_BORDER_PAD_HEIGHT(node) - H_SCROLLBAR_RESERVE_HEIGHT(&GUI.stylesheet.scrollbarStyle, node);
 
     // ----------------------------------------------------------------------------------------
     // --- Expand heights of absolute elements if top and bottom distances are both defined ---
@@ -464,7 +420,7 @@ static void NU_GrowShrinkChildHeights(Node* node)
         {
             float expandedHeight = remainingHeight - child->base.top - child->base.bottom;
             if (expandedHeight > child->base.height) child->base.height = expandedHeight;
-            NU_ApplyMinMaxHeightConstraint(child);
+            ApplyGrowMinMaxHeight(child);
         }
 
         // move to the next child
@@ -482,7 +438,7 @@ static void NU_GrowShrinkChildHeights(Node* node)
                 remainingHeight > child->base.height)
             {
                 child->base.height = remainingHeight;
-                NU_ApplyMinMaxHeightConstraint(child);
+                ApplyGrowMinMaxHeight(child);
                 node->base.contentHeight = max(node->base.contentHeight, child->base.height);
             }
 
@@ -531,7 +487,7 @@ static void NU_GrowShrinkChildHeights(Node* node)
                 if (!NodeStateHidden(child) && child->type != NU_TYPE_WINDOW &&
                     !(child->layoutFlags & POSITION_ABSOLUTE) &&
                     (child->layoutFlags & GROW_VERTICAL) &&
-                    child->base.height < child->base.maxHeight)
+                    child->base.height < child->base.maxGrowHeight)
                 {
                     growable++;
                     if (child->base.height < smallest) {
@@ -564,10 +520,10 @@ static void NU_GrowShrinkChildHeights(Node* node)
                 if (!NodeStateHidden(child) && child->type != NU_TYPE_WINDOW &&
                     !(child->layoutFlags & POSITION_ABSOLUTE) &&
                     (child->layoutFlags & GROW_VERTICAL) &&
-                    child->base.height < child->base.maxHeight &&
+                    child->base.height < child->base.maxGrowHeight &&
                     child->base.height == smallest)
                 {
-                    float available = child->base.maxHeight - child->base.height;
+                    float available = child->base.maxGrowHeight - child->base.height;
                     float grow = min(height_to_add, available);
                     if (grow > 0.0f) {
                         node->base.contentHeight += grow;
@@ -585,21 +541,21 @@ static void NU_GrowShrinkChildHeights(Node* node)
     }
 }
 
-static void NU_GrowShrinkWidths(BreadthFirstSearch* bfs)
+static void NU_GrowWidths(BreadthFirstSearch* bfs)
 {
     Node* node;
     while (BreadthFirstSearch_Next(bfs, &node)) {
         if (NodeStateHidden(node) || node->type == NU_TYPE_ROW || node->type == NU_TYPE_THEAD || node->type == NU_TYPE_TABLE) continue;
-        NU_GrowShrinkChildWidths(node);
+        NU_GrowChildWidths(node);
     }
 }
 
-static void NU_GrowShrinkHeights(BreadthFirstSearch* bfs)
+static void NU_GrowHeights(BreadthFirstSearch* bfs)
 {
     Node* node;
     while (BreadthFirstSearch_Next(bfs, &node)) {
         if (NodeStateHidden(node) || node->type == NU_TYPE_TABLE) continue;
-        NU_GrowShrinkChildHeights(node);
+        NU_GrowChildHeights(node);
     }
 }
 
@@ -711,7 +667,7 @@ static void NU_CalculateTableColumnWidths(BreadthFirstSearch* bfs, DepthFirstSea
                 Node* dfsNode;
                 DepthFirstSearch_Reset(dfs, cell);
                 while(DepthFirstSearch_Next(dfs, &dfsNode)) {
-                    NU_GrowShrinkChildWidths(dfsNode);
+                    NU_GrowChildWidths(dfsNode);
                 }
 
                 // Move to the next cell
@@ -745,25 +701,36 @@ static void NU_CalculateTableColumnWidths(BreadthFirstSearch* bfs, DepthFirstSea
     }
 }
 
-static void NU_CalculateTextHeights(BreadthFirstSearch* bfs)
+static void NU_WrapTextAndCalculateTextHeight(BreadthFirstSearch* bfs)
 {
     Node* node;
     while (BreadthFirstSearch_Next(bfs, &node)) {
+        if (NodeStateHidden(node) || !NODE_HAS_TEXT_CONTENT(node)) continue;
 
-        // Skip irrelevant nodes
-        if (NodeStateHidden(node) || // Hidden
-            !NODE_HAS_TEXT_CONTENT(node)) { // Not a valid node type
-            continue;
+        Font* font = Stylesheet_Get_Font(&GUI.stylesheet, node->fontIdx);
+
+        float32 innerWidth = NODE_INNER_WIDTH(node);
+
+        // Expand content width from min wrap width if there is space
+        // and the unwrapped text is wide enough
+        if (node->layoutFlags & GROW_HORIZONTAL) {
+            float unwrappedTextWidth = NU_Calculate_Text_Unwrapped_Width(font, node->special.text.textContent);
+            float min = min(unwrappedTextWidth, innerWidth);
+            node->base.contentWidth = min;
         }
 
-        Font* node_font = Stylesheet_Get_Font(&GUI.stylesheet, node->fontIdx);
+        // Wrap text if text width exceeds inner width
+        if (node->base.contentWidth > innerWidth) {
+            node->base.contentWidth = innerWidth;
+        }
 
-        // Calculate text height -> drive content height
-        float textHeight = NU_Calculate_FreeText_Height_From_Wrap_Width(node_font, node->special.text.textContent, node->base.contentWidth);
-        node->base.contentHeight = textHeight;
+        // Calculate text height
+        TextDimensions textDims = NU_CalculateWrappedTextDimensions(font, node->special.text.textContent, node->base.contentWidth);
+        node->base.contentHeight = textDims.height;
+        node->base.contentWidth = textDims.width;
 
         // Recalculate height based on updated content height
-        node->base.height = max(node->base.contentHeight + NODE_BORDER_PAD_HEIGHT(node), node->base.preferredHeight);
+        node->base.height = node->base.contentHeight + NODE_BORDER_PAD_HEIGHT(node);
     }
 }
 
@@ -969,29 +936,29 @@ void NU_Layout()
     // Reset state
     // inherit properties
     // compute fit sizes
-    NU_Prepass(bfs);
+    NU_ResetAndComputeFitSizes(bfs);
 
     // Propagate fit size widths to parents
     // bottom up
     NU_PropagateChildWidthsToParents(rbfs);
 
-    // Grow / shrink child widths
+    // Grow child widths
     // according to parent sizes
-    NU_GrowShrinkWidths(bfs);
+    NU_GrowWidths(bfs);
 
     // Special case for calculating table column widths
     NU_CalculateTableColumnWidths(bfs, dfs);
 
-    // Special case for calculating text heights
-    // includes the effect of text wrapping
-    NU_CalculateTextHeights(bfs);
+    // Wrap text and calculate
+    // text hights
+    NU_WrapTextAndCalculateTextHeight(bfs);
 
     // Propagate child heights to parents
     NU_PropagateChildHeightsToParents(rbfs);
 
-    // Grow / shrink child heights
+    // Grow child heights
     // according to parent sizes
-    NU_GrowShrinkHeights(bfs);
+    NU_GrowHeights(bfs);
 
     // Compute final positions
     NU_CalculatePositions(bfs);

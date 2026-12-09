@@ -512,11 +512,11 @@ _IMPORT void NU_STYLE_HIDE(int styleID, bool value);
 _IMPORT void NU_STYLE_IGNORE_MOUSE(int styleID, bool value);
 _IMPORT void NU_STYLE_GAP(int styleID, uint8_t value);
 _IMPORT void NU_STYLE_WIDTH(int styleID, uint16_t value);
-_IMPORT void NU_STYLE_MIN_WIDTH(int styleID, uint16_t value);
-_IMPORT void NU_STYLE_MAX_WIDTH(int styleID, uint16_t value);
+_IMPORT void NU_STYLE_MIN_GROW_WIDTH(int styleID, uint16_t value);
+_IMPORT void NU_STYLE_MAX_GROW_WIDTH(int styleID, uint16_t value);
 _IMPORT void NU_STYLE_HEIGHT(int styleID, uint16_t value);
-_IMPORT void NU_STYLE_MIN_HEIGHT(int styleID, uint16_t value);
-_IMPORT void NU_STYLE_MAX_HEIGHT(int styleID, uint16_t value);
+_IMPORT void NU_STYLE_MIN_GROW_HEIGHT(int styleID, uint16_t value);
+_IMPORT void NU_STYLE_MAX_GROW_HEIGHT(int styleID, uint16_t value);
 _IMPORT void NU_STYLE_ALIGN_HORIZONTAL(int styleID, enum NuStyleAlignValue value);
 _IMPORT void NU_STYLE_ALIGN_VERTICAL(int styleID, enum NuStyleAlignValue value);
 _IMPORT void NU_STYLE_TEXT_ALIGN_HORIZONTAL(int styleID, enum NuStyleAlignValue value);
@@ -559,6 +559,81 @@ _IMPORT void NU_STYLE_WIDTH_ASPECT(int styleID);
 _IMPORT void NU_STYLE_HEIGHT_ASPECT(int styleID);
 _IMPORT void NU_STYLE_IMAGE_REPEAT(int styleID, enum NuStyleImageRepeatValue value);
 _IMPORT void NU_STYLE_IMAGE_FILTER(int styleID, enum NuStyleImageFilterValue value);
+
+// Scrollbar Thumb Style Functions
+_IMPORT void NU_SCROLLBAR_THUMB_MIN_LENGTH(uint8_t value);
+_IMPORT void NU_SCROLLBAR_THUMB_HOVER_MIN_LENGTH(uint8_t value);
+_IMPORT void NU_SCROLLBAR_THUMB_PRESS_MIN_LENGTH(uint8_t value);
+//---
+_IMPORT void NU_SCROLLBAR_THUMB_THICKNESS(uint8_t value);
+_IMPORT void NU_SCROLLBAR_THUMB_HOVER_THICKNESS(uint8_t value);
+_IMPORT void NU_SCROLLBAR_THUMB_PRESS_THICKNESS(uint8_t value);
+//---
+_IMPORT void NU_SCROLLBAR_THUMB_BORDER(uint8_t value);
+_IMPORT void NU_SCROLLBAR_THUMB_HOVER_BORDER(uint8_t value);
+_IMPORT void NU_SCROLLBAR_THUMB_PRESS_BORDER(uint8_t value);
+//---
+_IMPORT void NU_SCROLLBAR_THUMB_BORDER_TOP(uint8_t value);
+_IMPORT void NU_SCROLLBAR_THUMB_HOVER_BORDER_TOP(uint8_t value);
+_IMPORT void NU_SCROLLBAR_THUMB_PRESS_BORDER_TOP(uint8_t value);
+//---
+_IMPORT void NU_SCROLLBAR_THUMB_BORDER_BOTTOM(uint8_t value);
+_IMPORT void NU_SCROLLBAR_THUMB_HOVER_BORDER_BOTTOM(uint8_t value);
+_IMPORT void NU_SCROLLBAR_THUMB_PRESS_BORDER_BOTTOM(uint8_t value);
+//---
+_IMPORT void NU_SCROLLBAR_THUMB_BORDER_LEFT(uint8_t value);
+_IMPORT void NU_SCROLLBAR_THUMB_HOVER_BORDER_LEFT(uint8_t value);
+_IMPORT void NU_SCROLLBAR_THUMB_PRESS_BORDER_LEFT(uint8_t value);
+//---
+_IMPORT void NU_SCROLLBAR_THUMB_BORDER_RIGHT(uint8_t value);
+_IMPORT void NU_SCROLLBAR_THUMB_HOVER_BORDER_RIGHT(uint8_t value);
+_IMPORT void NU_SCROLLBAR_THUMB_PRESS_BORDER_RIGHT(uint8_t value);
+//---
+_IMPORT void NU_SCROLLBAR_THUMB_BORDER_RADIUS(uint8_t value);
+_IMPORT void NU_SCROLLBAR_THUMB_HOVER_BORDER_RADIUS(uint8_t value);
+_IMPORT void NU_SCROLLBAR_THUMB_PRESS_BORDER_RADIUS(uint8_t value);
+//---
+_IMPORT void NU_SCROLLBAR_THUMB_BORDER_RADIUS_TOP_LEFT(uint8_t value);
+_IMPORT void NU_SCROLLBAR_THUMB_HOVER_BORDER_RADIUS_TOP_LEFT(uint8_t value);
+_IMPORT void NU_SCROLLBAR_THUMB_PRESS_BORDER_RADIUS_TOP_LEFT(uint8_t value);
+//---
+_IMPORT void NU_SCROLLBAR_THUMB_BORDER_RADIUS_TOP_RIGHT(uint8_t value);
+_IMPORT void NU_SCROLLBAR_THUMB_HOVER_BORDER_RADIUS_TOP_RIGHT(uint8_t value);
+_IMPORT void NU_SCROLLBAR_THUMB_PRESS_BORDER_RADIUS_TOP_RIGHT(uint8_t value);
+//---
+_IMPORT void NU_SCROLLBAR_THUMB_BORDER_RADIUS_BOTTOM_LEFT(uint8_t value);
+_IMPORT void NU_SCROLLBAR_THUMB_HOVER_BORDER_RADIUS_BOTTOM_LEFT(uint8_t value);
+_IMPORT void NU_SCROLLBAR_THUMB_PRESS_BORDER_RADIUS_BOTTOM_LEFT(uint8_t value);
+//---
+_IMPORT void NU_SCROLLBAR_THUMB_BORDER_RADIUS_BOTTOM_RIGHT(uint8_t value);
+_IMPORT void NU_SCROLLBAR_THUMB_HOVER_BORDER_RADIUS_BOTTOM_RIGHT(uint8_t value);
+_IMPORT void NU_SCROLLBAR_THUMB_PRESS_BORDER_RADIUS_BOTTOM_RIGHT(uint8_t value);
+//---
+_IMPORT void NU_SCROLLBAR_THUMB_BACKGROUND(NuColor color);
+_IMPORT void NU_SCROLLBAR_THUMB_HOVER_BACKGROUND(NuColor color);
+_IMPORT void NU_SCROLLBAR_THUMB_PRESS_BACKGROUND(NuColor color);
+//---
+_IMPORT void NU_SCROLLBAR_THUMB_BORDER_COLOR(NuColor color);
+_IMPORT void NU_SCROLLBAR_THUMB_HOVER_BORDER_COLOR(NuColor color);
+_IMPORT void NU_SCROLLBAR_THUMB_PRESS_BORDER_COLOR(NuColor color);
+
+// Scrollbar Track Style Functions
+_IMPORT void NU_SCROLLBAR_TRACK_PADDING(uint8_t value);
+_IMPORT void NU_SCROLLBAR_TRACK_PADDING_TOP(uint8_t value);
+_IMPORT void NU_SCROLLBAR_TRACK_PADDING_BOTTOM(uint8_t value);
+_IMPORT void NU_SCROLLBAR_TRACK_PADDING_LEFT(uint8_t value);
+_IMPORT void NU_SCROLLBAR_TRACK_PADDING_RIGHT(uint8_t value);
+_IMPORT void NU_SCROLLBAR_TRACK_BORDER_TOP(uint8_t value);
+_IMPORT void NU_SCROLLBAR_TRACK_BORDER_BOTTOM(uint8_t value);
+_IMPORT void NU_SCROLLBAR_TRACK_BORDER_LEFT(uint8_t value);
+_IMPORT void NU_SCROLLBAR_TRACK_BORDER_RIGHT(uint8_t value);
+_IMPORT void NU_SCROLLBAR_TRACK_BORDER_RADIUS(uint8_t value);
+_IMPORT void NU_SCROLLBAR_TRACK_BORDER_RADIUS_TOP_LEFT(uint8_t value);
+_IMPORT void NU_SCROLLBAR_TRACK_BORDER_RADIUS_TOP_RIGHT(uint8_t value);
+_IMPORT void NU_SCROLLBAR_TRACK_BORDER_RADIUS_BOTTOM_LEFT(uint8_t value);
+_IMPORT void NU_SCROLLBAR_TRACK_BORDER_RADIUS_BOTTOM_RIGHT(uint8_t value);
+_IMPORT void NU_SCROLLBAR_TRACK_BACKGROUND(NuColor color);
+_IMPORT void NU_SCROLLBAR_TRACK_BORDER_COLOR(NuColor color);
 
 // --------------------------------
 // --- Node Retrieval Functions ---
@@ -693,11 +768,11 @@ _IMPORT void NU_SET_HIDE(NuNode* node, bool value);
 _IMPORT void NU_SET_IGNORE_MOUSE(NuNode* node, bool value);
 _IMPORT void NU_SET_GAP(NuNode* node, uint8_t value);
 _IMPORT void NU_SET_WIDTH(NuNode* node, uint16_t value);
-_IMPORT void NU_SET_MIN_WIDTH(NuNode* node, uint16_t value);
-_IMPORT void NU_SET_MAX_WIDTH(NuNode* node, uint16_t value);
+_IMPORT void NU_SET_MIN_GROW_WIDTH(NuNode* node, uint16_t value);
+_IMPORT void NU_SET_MAX_GROW_WIDTH(NuNode* node, uint16_t value);
 _IMPORT void NU_SET_HEIGHT(NuNode* node, uint16_t value);
-_IMPORT void NU_SET_MIN_HEIGHT(NuNode* node, uint16_t value);
-_IMPORT void NU_SET_MAX_HEIGHT(NuNode* node, uint16_t value);
+_IMPORT void NU_SET_MIN_GROW_HEIGHT(NuNode* node, uint16_t value);
+_IMPORT void NU_SET_MAX_GROW_HEIGHT(NuNode* node, uint16_t value);
 _IMPORT void NU_SET_ALIGN_HORIZONTAL(NuNode* node, enum NuStyleAlignValue value);
 _IMPORT void NU_SET_ALIGN_VERTICAL(NuNode* node, enum NuStyleAlignValue value);
 _IMPORT void NU_SET_TEXT_ALIGN_VERTICAL(NuNode* node, enum NuStyleAlignValue value);

@@ -36,11 +36,11 @@
 #define PROPERTY_FLAG_IGNORE_MOUSE        (1ULL << 6)
 #define PROPERTY_FLAG_GAP                 (1ULL << 7)
 #define PROPERTY_FLAG_PREFERRED_WIDTH     (1ULL << 8)
-#define PROPERTY_FLAG_MIN_WIDTH           (1ULL << 9)
-#define PROPERTY_FLAG_MAX_WIDTH           (1ULL << 10)
+#define PROPERTY_FLAG_MIN_GROW_WIDTH      (1ULL << 9)
+#define PROPERTY_FLAG_MAX_GROW_WIDTH      (1ULL << 10)
 #define PROPERTY_FLAG_PREFERRED_HEIGHT    (1ULL << 11)
-#define PROPERTY_FLAG_MIN_HEIGHT          (1ULL << 12)
-#define PROPERTY_FLAG_MAX_HEIGHT          (1ULL << 13)
+#define PROPERTY_FLAG_MIN_GROW_HEIGHT     (1ULL << 12)
+#define PROPERTY_FLAG_MAX_GROW_HEIGHT     (1ULL << 13)
 #define PROPERTY_FLAG_ALIGN_H             (1ULL << 14)
 #define PROPERTY_FLAG_ALIGN_V             (1ULL << 15)
 #define PROPERTY_FLAG_TEXT_ALIGN_H        (1ULL << 16)
@@ -118,8 +118,8 @@ typedef struct NodePublicBase {
     float32 contentWidth, contentHeight;
     float32 scrollX, scrollV;
     uint16 preferredWidth, preferredHeight;
-    uint16 minWidth, maxWidth;
-    uint16 minHeight, maxHeight;
+    uint16 minGrowWidth, maxGrowWidth;
+    uint16 minGrowHeight, maxGrowHeight;
     int16 left, right, top, bottom;
     uint8 gap;
     uint8 padTop, padBottom, padLeft, padRight;
@@ -355,7 +355,7 @@ void ApplyNodeDefaults(Node* node, Node* parent, uint8 type, uint16 layer)
     // Set specific fields to default values
     node->classStyleIndex = -1;
     node->idStyleIndex = -1;
-    node->base.maxWidth = node->base.maxHeight = UINT16_MAX;
+    node->base.maxGrowWidth = node->base.maxGrowHeight = UINT16_MAX;
     node->base.backgroundR = node->base.backgroundG = node->base.backgroundB = 50;
     node->base.borderR = node->base.borderG = node->base.borderB = 100;
     node->inverseDpiScaleMinusOne = 0.0f;

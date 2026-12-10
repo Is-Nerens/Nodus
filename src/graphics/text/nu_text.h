@@ -375,8 +375,6 @@ void NU_Generate_Text_Renderdata(
     if (string[0] == '\0') return;
     if (maxWidth <= 0.0f) maxWidth = 1e20f;
 
-
-
     // Init penX, penY
     int tempI = 0;
     float penX = x;
@@ -485,6 +483,145 @@ void NU_Generate_Text_Renderdata(
         }
 
         lastCodepoint = codepoint;
+    }
+}
+
+void NU_Generate_Ellipses_Text_Renderdata(
+    Array* glyphRenderData,
+    Font* font, ClipBounds* clip, const char* string,
+    float x, float y, float z,
+    NuColor color,
+    float maxWidth)
+{
+    if (string[0] == '\0') return;
+    if (maxWidth <= 0.0f) maxWidth = 1e20f;
+
+    Glyph* dotGlyph = Array_Get(&font->Ascii_Glyphs, '.' - 32);
+    color.a = 255;
+
+    bool needsEllipsis = false;
+
+    // Measure the text width to see if ellipses truncation is needed
+    float totalWidth = 0.0f;
+    {
+        int i = 0;
+        uint32 codePoint;
+        Glyph* glyphPrev = NULL;
+        while ((codePoint = NextUTF8Codepoint(string, &i)) != 0 && codePoint != '\n') {
+            if (codePoint == '\r') continue;
+            Glyph* glyph = Font_GetGlyph(font, codePoint);
+            if (glyphPrev) totalWidth += Font_GetKerning(font, glyphPrev->index, glyph->index);
+            totalWidth += glyph->advance;
+            if (totalWidth > maxWidth) {
+                needsEllipsis = true;
+                break;
+            }
+            glyphPrev = glyph;
+        }
+    }
+
+    // Not even the dots fit -> draw nothing
+    if (needsEllipsis && floorf(font->ellipsesWidth) > maxWidth) return;
+
+    // Generate glyphs
+    const uint32 firstIndex = (uint32)Array_Length(glyphRenderData);
+
+    float penX = x;
+    float penY = y + font->ascent;
+    int byteIndex = 0;
+    Glyph* prevGlyph = NULL;
+    bool inDots = false;
+    int dotsLeft = 0;
+
+    while (true) {
+        Glyph* glyph;
+        float kern;
+        bool isSpace = false;
+
+        if (!inDots) {
+            uint32 codepoint = NextUTF8Codepoint(string, &byteIndex);
+            if (codepoint == 0 || codepoint == '\n') break;
+            if (codepoint == '\r') continue;
+
+            glyph = Font_GetGlyph(font, codepoint);
+            kern = prevGlyph ? Font_GetKerning(font, prevGlyph->index, glyph->index) : 0.0f;
+            isSpace = (codepoint == ' ' || codepoint == '\t');
+
+            if (needsEllipsis) {
+                float glyphEnd = penX - x + kern + glyph->advance;
+                float kernToDot = Font_GetKerning(font, glyph->index, dotGlyph->index);
+
+                if (glyphEnd + kernToDot + font->ellipsesWidth > maxWidth) {
+                    // Switch to dots (kerning is from the last VISIBLE glyph)
+                    inDots = true;
+                    dotsLeft = 3;
+                    glyph = dotGlyph;
+                    kern = prevGlyph ? Font_GetKerning(font, prevGlyph->index, dotGlyph->index) : 0.0f;
+                    isSpace = false;
+                }
+            }
+        }
+        else {
+            glyph = dotGlyph;
+            kern = Font_GetKerning(font, prevGlyph->index, dotGlyph->index);
+        }
+
+        penX += kern;
+
+        // Add glyph render data if not a space
+        if (clip && !isSpace) {
+            ClippedGlyphRenderData* renderData = Array_PushEmpty(glyphRenderData);
+            renderData->x = penX + glyph->bearingX;
+            renderData->y = penY - glyph->bearingY;
+            renderData->z = z;
+            renderData->w = glyph->width;
+            renderData->h = glyph->height;
+            renderData->u0 = glyph->u * font->atlas.invWidth;
+            renderData->v0 = glyph->v * font->atlas.invHeight;
+            renderData->u1 = (glyph->u + glyph->width * font->dpiScale) * font->atlas.invWidth;
+            renderData->v1 = (glyph->v + glyph->height * font->dpiScale) * font->atlas.invHeight;
+            renderData->clipTop = (uint16)(clip->top);
+            renderData->clipBottom = (uint16)(clip->bottom);
+            renderData->clipLeft = (uint16)(clip->left);
+            renderData->clipRight = (uint16)(clip->right);
+            renderData->colourRGBA = PackColorIntoUint32(color);
+            renderData->textureIndex = 0;
+        }
+        else if (!isSpace) {
+            GlyphRenderData* renderData = Array_PushEmpty(glyphRenderData);
+            renderData->x = penX + glyph->bearingX;
+            renderData->y = penY - glyph->bearingY;
+            renderData->z = z;
+            renderData->w = glyph->width;
+            renderData->h = glyph->height;
+            renderData->u0 = glyph->u * font->atlas.invWidth;
+            renderData->v0 = glyph->v * font->atlas.invHeight;
+            renderData->u1 = (glyph->u + glyph->width * font->dpiScale) * font->atlas.invWidth;
+            renderData->v1 = (glyph->v + glyph->height * font->dpiScale) * font->atlas.invHeight;
+            renderData->colourRGBA = PackColorIntoUint32(color);
+            renderData->textureIndex = 0;
+        }
+
+        penX += glyph->advance;
+        prevGlyph = glyph;
+        if (inDots && --dotsLeft == 0) break;
+    }
+
+    // Shift the glyphs slightly to account for truncation sliver
+    float slack = maxWidth - (penX - x);
+    if (needsEllipsis && slack > 0.0f) {
+        float shift = floorf(slack * 0.5f * font->dpiScale) / font->dpiScale;
+        uint32 end = (uint32)Array_Length(glyphRenderData);
+        if (clip) {
+            for (uint32 i=firstIndex; i<end; i++) {
+                ((ClippedGlyphRenderData*)Array_Get(glyphRenderData, i))->x += shift;
+            }
+        }
+        else {
+            for (uint32 i=firstIndex; i<end; i++) {
+                ((GlyphRenderData*)Array_Get(glyphRenderData, i))->x += shift;
+            }
+        }
     }
 }
 

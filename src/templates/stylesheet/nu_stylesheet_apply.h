@@ -29,7 +29,8 @@ static void Stylesheet_ApplyStyleItemToNode(StyleItem* item, Node* node)
     STYLE_APPLY_LAYOUT_FLAG(PROPERTY_FLAG_POSITION_ABSOLUTE, POSITION_ABSOLUTE);          // Absolute positioning (or not)
     STYLE_APPLY_LAYOUT_FLAG(PROPERTY_FLAG_HIDDEN, HIDDEN);                                // Hidden or not
     STYLE_APPLY_LAYOUT_FLAG(PROPERTY_FLAG_IGNORE_MOUSE, IGNORE_MOUSE);                    // Ignore mouse or not
-    STYLE_APPLY_LAYOUT_FLAG(PROPERTY_FLAG_HIDE_BACKGROUND, HIDE_BACKGROUND);              // Hide background (or not)
+    STYLE_APPLY_LAYOUT_FLAG(PROPERTY_FLAG_HIDE_BACKGROUND, HIDE_BACKGROUND);
+    STYLE_APPLY_LAYOUT_FLAG(PROPERTY_FLAG_TEXT_OVERFLOW, TEXT_OVERFLOW_ELLIPSES);
     if (STYLE_SHOULD_APPLY_TO_NODE(PROPERTY_FLAG_GAP)) node->base.gap = item->gap;
 
     // Overflow vertical (scroll / overlay / hidden / visible) — multi-bit group, apply together
@@ -46,16 +47,20 @@ static void Stylesheet_ApplyStyleItemToNode(StyleItem* item, Node* node)
 
     // Optimisation -> properties are usually set together (ACCELERATE THE "FALSE" CASE)
     if ((propertiesToApplyFlags & PROPERTY_FLAG_PREFERRED_WIDTH) ||
-        (propertiesToApplyFlags & PROPERTY_FLAG_MIN_GROW_WIDTH) ||
+        (propertiesToApplyFlags & PROPERTY_FLAG_PREFERRED_HEIGHT)
+    ) {
+        if (STYLE_SHOULD_APPLY_TO_NODE(PROPERTY_FLAG_PREFERRED_WIDTH)) node->base.preferredWidth = item->preferredWidth;
+        if (STYLE_SHOULD_APPLY_TO_NODE(PROPERTY_FLAG_PREFERRED_HEIGHT)) node->base.preferredHeight = item->preferredHeight;
+    }
+
+    // Optimisation -> properties are usually set together (ACCELERATE THE "FALSE" CASE)
+    if ((propertiesToApplyFlags & PROPERTY_FLAG_MIN_GROW_WIDTH) ||
         (propertiesToApplyFlags & PROPERTY_FLAG_MAX_GROW_WIDTH) ||
-        (propertiesToApplyFlags & PROPERTY_FLAG_PREFERRED_HEIGHT) ||
         (propertiesToApplyFlags & PROPERTY_FLAG_MIN_GROW_HEIGHT) ||
         (propertiesToApplyFlags & PROPERTY_FLAG_MAX_GROW_HEIGHT)
     ) {
-        if (STYLE_SHOULD_APPLY_TO_NODE(PROPERTY_FLAG_PREFERRED_WIDTH)) node->base.preferredWidth = item->preferredWidth;
         if (STYLE_SHOULD_APPLY_TO_NODE(PROPERTY_FLAG_MIN_GROW_WIDTH)) node->base.minGrowWidth = item->minGrowWidth;
         if (STYLE_SHOULD_APPLY_TO_NODE(PROPERTY_FLAG_MAX_GROW_WIDTH)) node->base.maxGrowWidth = item->maxGrowWidth;
-        if (STYLE_SHOULD_APPLY_TO_NODE(PROPERTY_FLAG_PREFERRED_HEIGHT)) node->base.preferredHeight = item->preferredHeight;
         if (STYLE_SHOULD_APPLY_TO_NODE(PROPERTY_FLAG_MIN_GROW_HEIGHT)) node->base.minGrowHeight = item->minGrowHeight;
         if (STYLE_SHOULD_APPLY_TO_NODE(PROPERTY_FLAG_MAX_GROW_HEIGHT)) node->base.maxGrowHeight = item->maxGrowHeight;
     }

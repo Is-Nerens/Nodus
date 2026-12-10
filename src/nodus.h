@@ -521,6 +521,7 @@ _IMPORT void NU_STYLE_ALIGN_HORIZONTAL(int styleID, enum NuStyleAlignValue value
 _IMPORT void NU_STYLE_ALIGN_VERTICAL(int styleID, enum NuStyleAlignValue value);
 _IMPORT void NU_STYLE_TEXT_ALIGN_HORIZONTAL(int styleID, enum NuStyleAlignValue value);
 _IMPORT void NU_STYLE_TEXT_ALIGN_VERTICAL(int styleID, enum NuStyleAlignValue value);
+_IMPORT void NU_STYLE_TEXT_OVERFLOW_ELLIPSES(int styleID, bool value);
 _IMPORT void NU_STYLE_LEFT(int styleID, int16_t value);
 _IMPORT void NU_STYLE_RIGHT(int styleID, int16_t value);
 _IMPORT void NU_STYLE_TOP(int styleID, int16_t value);

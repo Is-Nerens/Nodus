@@ -374,6 +374,17 @@ void NU_Parse_Property(const enum NU_XML_TOKEN token, Node* currentNode, char* p
             }
             break;
 
+        case TEXT_OVERFLOW_PROPERTY:
+            if (stringEquals(ptext, "ellipses")) {
+                currentNode->overrideStyleFlags |= PROPERTY_FLAG_TEXT_OVERFLOW;
+                currentNode->layoutFlags |= TEXT_OVERFLOW_ELLIPSES;
+            }
+            else if (stringEquals(ptext, "none")) {
+                currentNode->overrideStyleFlags |= PROPERTY_FLAG_TEXT_OVERFLOW;
+                currentNode->layoutFlags &= ~(TEXT_OVERFLOW_ELLIPSES);
+            }
+            break;
+
         // Set vertical text alignment
         case TEXT_ALIGN_V_PROPERTY:
             if (stringEquals(ptext, "top")) {

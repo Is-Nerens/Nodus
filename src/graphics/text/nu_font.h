@@ -54,6 +54,7 @@ typedef struct
     float32 ascent;
     float32 descent;
     float32 line_height;
+    float32 ellipsesWidth;
     float32 dpiScale;
     float32 inverseDpiScale;
     FT_Int32 loadFlags;
@@ -178,6 +179,13 @@ int32 Font_UpdateGPU(
     return 1;
 }
 
+inline float32 Font_GetKerning(Font* font, FT_UInt leftIndex, FT_UInt rightIndex)
+{
+    FT_Vector kern; kern.x = 0.0f;
+    FT_Get_Kerning(font->face, leftIndex, rightIndex, FT_KERNING_UNSCALED, &kern);
+    return (kern.x >> 6) * font->inverseDpiScale;
+}
+
 void Font_CreateFromFace(Font* font, FT_Face face, float dpiScale, bool subpixelRendering)
 {
     font->heightPixels = min(font->height * dpiScale, 256);
@@ -260,6 +268,10 @@ void Font_CreateFromFace(Font* font, FT_Face face, float dpiScale, bool subpixel
         FontAtlas_AddGlyph(&font->atlas, font, stored_glyph, bmp);
     }
 
+    // Cache tripple ellipse length
+    Glyph* fullStopGlyph = Array_Get(&font->Ascii_Glyphs, '.' - 32);
+    font->ellipsesWidth = 3.0f * fullStopGlyph->advance + 2.0f * Font_GetKerning(font, fullStopGlyph->index, fullStopGlyph->index);
+
     font->face = face;
 }
 
@@ -337,13 +349,6 @@ Glyph* Font_GetGlyph(Font* font, uint32 codepoint)
 
     // Really slow non-ascii non-cached glyph
     return Font_AddUncachedGlyph(font, codepoint);
-}
-
-inline float32 Font_GetKerning(Font* font, FT_UInt leftIndex, FT_UInt rightIndex)
-{
-    FT_Vector kern; kern.x = 0.0f;
-    FT_Get_Kerning(font->face, leftIndex, rightIndex, FT_KERNING_UNSCALED, &kern);
-    return (kern.x >> 6) * font->inverseDpiScale;
 }
 
 inline float32 Font_LogicalLineHeight(Font* font)

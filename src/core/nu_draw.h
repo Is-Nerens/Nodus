@@ -46,6 +46,15 @@ static inline float ComputeZ(uint32 layer, uint8 sublayer)
 
 void NU_AddNodeTextToRenderDataArray(Node* node, ClipBounds* clip, float z, float dpiScale, Array* textRenderData)
 {
+    // Add glyph render data
+    Font* font = Stylesheet_Get_Font(&GUI.stylesheet, node->fontIdx);
+    NuColor color = {
+        node->textR,
+        node->textG,
+        node->textB,
+        255
+    };
+
     // Compute node inner dimensions
     float innerW = NODE_INNER_WIDTH(node);
     float innerH = NODE_INNER_HEIGHT(node);
@@ -58,25 +67,32 @@ void NU_AddNodeTextToRenderDataArray(Node* node, ClipBounds* clip, float z, floa
     float textPosX = node->base.x + NODE_BORDER_LEFT(node) + node->base.padLeft + xAlignOffset;
     float textPosY = node->base.y + NODE_BORDER_TOP(node) + node->base.padTop + yAlignOffset;
 
-    // Add glyph render data
-    Font* node_font = Stylesheet_Get_Font(&GUI.stylesheet, node->fontIdx);
-    NuColor color = {
-        node->textR,
-        node->textG,
-        node->textB,
-        255
-    };
-    NU_Generate_Text_Renderdata(
-        textRenderData,
-        node_font,
-        clip,
-        node->special.text.textContent,
-        textPosX,
-        textPosY,
-        z,
-        color,
-        innerW
-    );
+    if (node->layoutFlags & TEXT_OVERFLOW_ELLIPSES) {
+        NU_Generate_Ellipses_Text_Renderdata(
+            textRenderData,
+            font,
+            clip,
+            node->special.text.textContent,
+            textPosX,
+            textPosY,
+            z,
+            color,
+            innerW
+        );
+    }
+    else {
+        NU_Generate_Text_Renderdata(
+            textRenderData,
+            font,
+            clip,
+            node->special.text.textContent,
+            textPosX,
+            textPosY,
+            z,
+            color,
+            innerW
+        );
+    }
 }
 
 void AddTextInputRenderData(Node* node, ClipBounds* clip, float dpiScale, Array* textRenderData, Array* borderRectRenderData)

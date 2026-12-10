@@ -387,6 +387,17 @@ uint64 Stylesheet_ParseProperty(
             }
             break;
 
+        case STYLE_TEXT_OVERFLOW_PROPERTY:
+            if (stringEquals(text, "ellipses")) {
+                item->layoutFlags |= TEXT_OVERFLOW_ELLIPSES;
+                propertyFlagsSet |= PROPERTY_FLAG_TEXT_OVERFLOW;
+            }
+            else if (stringEquals(text, "none")) {
+                item->layoutFlags &= ~(TEXT_OVERFLOW_ELLIPSES);
+                propertyFlagsSet |= PROPERTY_FLAG_TEXT_OVERFLOW;
+            }
+            break;
+
         // Set absolute position properties
         case STYLE_LEFT_PROPERTY:
             propertyFlagsSet |= PROPERTY_FLAG_LEFT * CStringToInt16(&item->left, text);

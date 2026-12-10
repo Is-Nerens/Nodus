@@ -2243,36 +2243,30 @@ _EXPORT void NU_STYLE_POSITION(int styleID, enum NuStylePositionValue value)
 
 _EXPORT void NU_STYLE_HIDE(int styleID, bool value)
 {
-    bool changed = false;
     StyleItem* item = Array_Get(&GUI.stylesheet.items, styleID);
     if (value) {
         item->layoutFlags |= HIDDEN;
         item->propertyFlags |= PROPERTY_FLAG_HIDDEN;
-        changed = true;
     }
     else {
         item->layoutFlags &= ~(HIDDEN);
         item->propertyFlags |= PROPERTY_FLAG_HIDDEN;
-        changed = true;
     }
-    GUI.reapplyStylesheet |= changed && (Stylesheet_IsNotClassStyle(styleID) || item->referenceCount > 0);
+    GUI.reapplyStylesheet || (Stylesheet_IsNotClassStyle(styleID) || item->referenceCount > 0);
 }
 
 _EXPORT void NU_STYLE_IGNORE_MOUSE(int styleID, bool value)
 {
-    bool changed = false;
     StyleItem* item = Array_Get(&GUI.stylesheet.items, styleID);
     if (value) {
         item->layoutFlags |= IGNORE_MOUSE;
         item->propertyFlags |= PROPERTY_FLAG_IGNORE_MOUSE;
-        changed = true;
     }
     else {
         item->layoutFlags &= ~(IGNORE_MOUSE);
         item->propertyFlags |= PROPERTY_FLAG_IGNORE_MOUSE;
-        changed = true;
     }
-    GUI.reapplyStylesheet |= changed && (Stylesheet_IsNotClassStyle(styleID) || item->referenceCount > 0);
+    GUI.reapplyStylesheet |= (Stylesheet_IsNotClassStyle(styleID) || item->referenceCount > 0);
 }
 
 _EXPORT void NU_STYLE_GAP(int styleID, uint8 value)
@@ -2434,6 +2428,19 @@ _EXPORT void NU_STYLE_TEXT_ALIGN_VERTICAL(int styleID, enum NuStyleAlignValue va
             break;
     }
     GUI.reapplyStylesheet |= changed && (Stylesheet_IsNotClassStyle(styleID) || item->referenceCount > 0);
+}
+
+_EXPORT void NU_STYLE_TEXT_OVERFLOW_ELLIPSES(int styleID, bool value)
+{
+    StyleItem* item = Array_Get(&GUI.stylesheet.items, styleID);
+    if (value) {
+        item->layoutFlags |= TEXT_OVERFLOW_ELLIPSES;
+        item->propertyFlags |= PROPERTY_FLAG_TEXT_OVERFLOW;
+    }
+    else {
+        item->layoutFlags &= ~(TEXT_OVERFLOW_ELLIPSES);
+    }
+    GUI.reapplyStylesheet |= (Stylesheet_IsNotClassStyle(styleID) || item->referenceCount > 0);
 }
 
 _EXPORT void NU_STYLE_LEFT(int styleID, int16 value)

@@ -150,9 +150,15 @@ static void NU_ResetAndComputeFitSizes(BreadthFirstSearch* bfs)
             else if (NODE_HAS_TEXT_CONTENT(node)) {
                 Font* font = Stylesheet_Get_Font(&GUI.stylesheet, node->fontIdx);
 
+                // Must ellipses truncate
+                if ((node->layoutFlags & TEXT_OVERFLOW_ELLIPSES)) {
+                    node->base.contentWidth = font->ellipsesWidth;
+                    node->base.width = max(NODE_EFFECTIVE_PREFERRED_WIDTH(node), font->ellipsesWidth + borderPadWidth);
+                    node->base.minGrowWidth = node->base.width;
+                }
                 // If text will grow horizontally
                 // The fit size width must derrive from min wrap width
-                if (node->layoutFlags & GROW_HORIZONTAL) {
+                else if ((node->layoutFlags & GROW_HORIZONTAL)) {
                     float32 minWrapWidth = NU_Calculate_Text_Min_Wrap_Width(font, node->special.text.textContent);
                     node->base.contentWidth = minWrapWidth;
                     node->base.minGrowWidth = max(node->base.minGrowWidth, minWrapWidth + borderPadWidth); // Min grow width cannot be < text min wrap width
@@ -724,10 +730,17 @@ static void NU_WrapTextAndCalculateTextHeight(BreadthFirstSearch* bfs)
             node->base.contentWidth = innerWidth;
         }
 
-        // Calculate text height
-        TextDimensions textDims = NU_CalculateWrappedTextDimensions(font, node->special.text.textContent, node->base.contentWidth);
-        node->base.contentHeight = textDims.height;
-        node->base.contentWidth = textDims.width;
+        // Wrapping is disabled for ellipses truncated text
+        if (node->layoutFlags & TEXT_OVERFLOW_ELLIPSES) {
+            node->base.contentHeight = font->line_height;
+        }
+        // Text wrapping ie enabled
+        else {
+            // Calculate text height
+            TextDimensions textDims = NU_CalculateWrappedTextDimensions(font, node->special.text.textContent, node->base.contentWidth);
+            node->base.contentHeight = textDims.height;
+            node->base.contentWidth = textDims.width;
+        }
 
         // Recalculate height based on updated content height
         node->base.height = node->base.contentHeight + NODE_BORDER_PAD_HEIGHT(node);

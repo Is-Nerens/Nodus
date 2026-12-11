@@ -18,6 +18,7 @@ typedef struct StyleItem
     int pressPseudoItemIndex;
     int focusPseudoItemIndex;
     int imageHandle;
+    float imageInverseAuthoredScale;
     uint16 preferredWidth, preferredHeight;
     uint16 minGrowWidth, maxGrowWidth, minGrowHeight, maxGrowHeight;
     int16 left, right, top, bottom;

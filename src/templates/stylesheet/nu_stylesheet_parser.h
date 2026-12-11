@@ -75,6 +75,7 @@ void Stylesheet_OverwriteStyleItem(StyleItem* item, StyleItem* overwriter)
     item->imageHandle = item->imageHandle * !(overwriter->propertyFlags & PROPERTY_FLAG_IMAGE)        + overwriter->imageHandle * !!(overwriter->propertyFlags & PROPERTY_FLAG_IMAGE);
     item->imageWidthDimType = item->imageWidthDimType * !(overwriter->propertyFlags & PROPERTY_FLAG_IMAGE_WIDTH_DIM) + overwriter->imageWidthDimType * !!(overwriter->propertyFlags & PROPERTY_FLAG_IMAGE_WIDTH_DIM);
     item->imageHeightDimType = item->imageHeightDimType * !(overwriter->propertyFlags & PROPERTY_FLAG_IMAGE_HEIGHT_DIM) + overwriter->imageHeightDimType * !!(overwriter->propertyFlags & PROPERTY_FLAG_IMAGE_HEIGHT_DIM);
+    item->imageInverseAuthoredScale = item->imageInverseAuthoredScale * !(overwriter->propertyFlags & PROPERTY_FLAG_AUTHORED_SCALE) + overwriter->imageInverseAuthoredScale * !!(overwriter->propertyFlags & PROPERTY_FLAG_AUTHORED_SCALE);
     item->imageFilter = item->imageFilter * !(overwriter->propertyFlags & PROPERTY_FLAG_IMAGE_FILTER) + overwriter->imageFilter * !!(overwriter->propertyFlags & PROPERTY_FLAG_IMAGE_FILTER);
     item->imageRepeat = item->imageRepeat * !(overwriter->propertyFlags & PROPERTY_FLAG_IMAGE_REPEAT) + overwriter->imageRepeat * !!(overwriter->propertyFlags & PROPERTY_FLAG_IMAGE_REPEAT);
     item->inputType   = item->inputType   * !(overwriter->propertyFlags & PROPERTY_FLAG_INPUT_TYPE)   + overwriter->inputType   * !!(overwriter->propertyFlags & PROPERTY_FLAG_INPUT_TYPE);
@@ -276,8 +277,12 @@ uint64 Stylesheet_ParseProperty(
                 propertyFlagsSet |= PROPERTY_FLAG_PREFERRED_WIDTH;
                 item->propertyFlags |= PROPERTY_FLAG_IMAGE_WIDTH_DIM;
             }
-            else if (stringEquals(text, "image")) {
-                item->imageWidthDimType = IMAGE_DIM_INTRINSIC;
+            else if (stringEquals(text, "image-pixels")) {
+                item->imageWidthDimType = IMAGE_DIM_INTRINSIC_PIXELS;
+                propertyFlagsSet |= PROPERTY_FLAG_IMAGE_WIDTH_DIM;
+            }
+            else if (stringEquals(text, "image-authored")) {
+                item->imageWidthDimType = IMAGE_DIM_INTRINSIC_AUTHORED;
                 propertyFlagsSet |= PROPERTY_FLAG_IMAGE_WIDTH_DIM;
             }
             else if (stringEquals(text, "aspect")) {
@@ -303,8 +308,12 @@ uint64 Stylesheet_ParseProperty(
                 propertyFlagsSet |= PROPERTY_FLAG_PREFERRED_HEIGHT;
                 propertyFlagsSet |= PROPERTY_FLAG_IMAGE_HEIGHT_DIM;
             }
-            else if (stringEquals(text, "image")) {
-                item->imageHeightDimType = IMAGE_DIM_INTRINSIC;
+            else if (stringEquals(text, "image-pixels")) {
+                item->imageHeightDimType = IMAGE_DIM_INTRINSIC_PIXELS;
+                propertyFlagsSet |= PROPERTY_FLAG_IMAGE_HEIGHT_DIM;
+            }
+            else if (stringEquals(text, "image-authored")) {
+                item->imageHeightDimType = IMAGE_DIM_INTRINSIC_AUTHORED;
                 propertyFlagsSet |= PROPERTY_FLAG_IMAGE_HEIGHT_DIM;
             }
             else if (stringEquals(text, "aspect")) {
@@ -646,6 +655,16 @@ uint64 Stylesheet_ParseProperty(
             else if (stringEquals(text, "nearest")) {
                 item->imageFilter = IMAGE_FILTER_NEAREST;
                 propertyFlagsSet |= PROPERTY_FLAG_IMAGE_FILTER;
+            }
+            break;
+        }
+
+        case STYLE_IMAGE_AUTHORED_SCALE_PROPERTY: {
+            float value;
+            if (StringToFloat32(&value, text)) {
+                if (value < 1.0f) value = 1.0f;
+                item->imageInverseAuthoredScale = 1.0f / value;
+                propertyFlagsSet |= PROPERTY_FLAG_AUTHORED_SCALE;
             }
             break;
         }

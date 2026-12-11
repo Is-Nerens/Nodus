@@ -71,6 +71,11 @@ typedef struct NuColor
     uint8_t r, g, b, a;
 } NuColor;
 
+typedef struct NuTextDimensions {
+    float width;
+    float height;
+} NuTextDimensions;
+
 typedef enum NuEventType
 {
     NU_EVENT_ON_CLICK,
@@ -554,8 +559,12 @@ _IMPORT void NU_STYLE_FONT(int styleID, const char* name);
 _IMPORT void NU_STYLE_BOX_SHADOW(int styleID, int8_t offsetX, int8_t offsetY, uint8_t blur, int8_t spread, NuColor color);
 _IMPORT void NU_STYLE_BOX_SHADOW_NONE(int styleID);
 _IMPORT void NU_STYLE_IMAGE_SOURCE(int styleID, const char* filepath);
-_IMPORT void NU_STYLE_WIDTH_IMAGE(int styleID);
-_IMPORT void NU_STYLE_HEIGHT_IMAGE(int styleID);
+_IMPORT void NU_STYLE_WIDTH_IMAGE_PIXELS(int styleID);
+_IMPORT void NU_STYLE_HEIGHT_IMAGE_PIXELS(int styleID);
+_IMPORT void NU_STYLE_WIDTH_IMAGE_AUTHORED(int styleID);
+_IMPORT void NU_STYLE_HEIGHT_IMAGE_AUTHORED(int styleID);
+_IMPORT void NU_STYLE_WIDTH_IMAGE_PIXELS(int styleID);
+_IMPORT void NU_STYLE_AUTHORED_SCALE(int styleID, float value);
 _IMPORT void NU_STYLE_WIDTH_ASPECT(int styleID);
 _IMPORT void NU_STYLE_HEIGHT_ASPECT(int styleID);
 _IMPORT void NU_STYLE_IMAGE_REPEAT(int styleID, enum NuStyleImageRepeatValue value);
@@ -810,8 +819,11 @@ _IMPORT void NU_SET_FONT(NuNode* node, const char* name);
 _IMPORT void NU_SET_BOX_SHADOW(NuNode* node, int8_t offsetX, int8_t offsetY, uint8_t blur, int8_t spread, NuColor color);
 _IMPORT void NU_SET_BOX_SHADOW_NONE(NuNode* node);
 _IMPORT void NU_SET_IMAGE_SOURCE(NuImage* imageNode, const char* filepath);
-_IMPORT void NU_SET_WIDTH_IMAGE(NuImage* imageNode);
-_IMPORT void NU_SET_HEIGHT_IMAGE(NuImage* imageNode);
+_IMPORT void NU_SET_WIDTH_IMAGE_PIXELS(NuImage* imageNode);
+_IMPORT void NU_SET_HEIGHT_IMAGE_PIXELS(NuImage* imageNode);
+_IMPORT void NU_SET_WIDTH_IMAGE_AUTHORED(NuImage* imageNode);
+_IMPORT void NU_SET_HEIGHT_IMAGE_AUTHORED(NuImage* imageNode);
+_IMPORT void NU_SET_AUTHORED_SCALE(NuImage* imageNode, float value);
 _IMPORT void NU_SET_WIDTH_ASPECT(NuImage* imageNode);
 _IMPORT void NU_SET_HEIGHT_ASPECT(NuImage* imageNode);
 _IMPORT void NU_SET_IMAGE_REPEAT(NuImage* imageNode, enum NuStyleImageRepeatValue value);
@@ -861,8 +873,9 @@ _IMPORT void NU_INHERIT_PADDING_RIGHT(NuNode* node);
 _IMPORT void NU_INHERIT_FONT(NuNode* node);
 _IMPORT void NU_INHERIT_BOX_SHADOW(NuNode* node);
 _IMPORT void NU_INHERIT_IMAGE_SOURCE(NuImage* imageNode);
-_IMPORT void NU_INHERIT_WIDTH_IMAGE(NuImage* imageNode);
-_IMPORT void NU_INHERIT_HEIGHT_IMAGE(NuImage* imageNode);
+_IMPORT void NU_INHERIT_IMAGE_WIDTH_DIM(NuImage* imageNode);
+_IMPORT void NU_INHERIT_IMAGE_HEIGHT_DIM(NuImage* imageNode);
+_IMPORT void NU_INHERIT_AUTHORED_SCALE(NuImage* imageNode);
 _IMPORT void NU_INHERIT_WIDTH_ASPECT(NuImage* imageNode);
 _IMPORT void NU_INHERIT_HEIGHT_ASPECT(NuImage* imageNode);
 _IMPORT void NU_INHERIT_IMAGE_REPEAT(NuImage* imageNode);
@@ -950,13 +963,9 @@ _IMPORT void NU_CANVAS_DRAW_TEXT(
     NuColor color,
     const char* string
 );
-_IMPORT float NU_CANVAS_TEXT_HEIGHT(
+_IMPORT NuTextDimensions NU_CANVAS_TEXT_DIMENSIONS(
     int context,
     float wrapWidth,
-    const char* string
-);
-_IMPORT float NU_CANVAS_TEXT_WIDTH(
-    int context,
     const char* string
 );
 _IMPORT float NU_CANVAS_DRAW_LEN_TEXT(

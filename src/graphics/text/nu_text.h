@@ -1,12 +1,13 @@
 #pragma once
+#include <stddef.h>
 #include <stdint.h>
 #include <string.h>
 #include "nu_font.h"
 
-typedef struct TextDimensions {
+typedef struct NuTextDimensions {
     float width;
     float height;
-} TextDimensions;
+} NuTextDimensions;
 
 uint32 NextUTF8Codepoint(const char* string, int* byteIndex)
 {
@@ -80,7 +81,55 @@ uint32 NextUTF8CodepointL(const char* string, int* byteIndex, size_t stringLen)
     return cp;
 }
 
-float NU_Calculate_Text_Min_Wrap_Width(Font* font, const char* string)
+uint32 Text_CalculateUnwrappedCursorBytes(Font* font, const char* string, float cursorX)
+{
+    if (!string || !*string) return 0;
+
+    uint32 cursorBytes = 0;
+    float width = 0.0f;
+    int byteIndex = 0;
+    uint32 prevCp = 0;
+
+    while (1)
+    {
+        int currentByteIndex = byteIndex;
+        uint32 cp = NextUTF8Codepoint(string, &byteIndex);
+        if (cp == 0) break; // end of string
+        if (cp == '\r') continue;
+
+        Glyph* g = Font_GetGlyph(font, cp);
+
+        // Add kerning from previous glyph
+        if (prevCp) {
+            Glyph* prevG = Font_GetGlyph(font, prevCp);
+            width += Font_GetKerning(font, prevG->index, g->index);
+        }
+
+        float glyphStart = width;
+        float glyphEnd = width + g->advance;
+        float glyphMid = glyphStart + g->advance * 0.5f;
+
+        // Snap cursor to nearest glyph boundary
+        if (cursorX < glyphMid)
+        {
+            // Cursor is closer to this glyph's left edge
+            cursorBytes = currentByteIndex;
+            break;
+        }
+        else
+        {
+            // Cursor is closer to this glyph's right edge
+            cursorBytes = byteIndex;
+        }
+
+        width = glyphEnd;
+        prevCp = cp;
+    }
+
+    return cursorBytes;
+}
+
+float Text_MinWrapWidth(Font* font, const char* string)
 {
     int byteIndex = 0;
     uint32 codepoint;
@@ -148,9 +197,9 @@ float NU_Calculate_Text_Min_Wrap_Width(Font* font, const char* string)
     return result;
 }
 
-TextDimensions NU_CalculateWrappedTextDimensions(Font* font, const char* string, float wrapWidth)
+NuTextDimensions Text_CalculateWrappedTextDimensions(Font* font, const char* string, float wrapWidth)
 {
-    TextDimensions dims = {0};
+    NuTextDimensions dims = {0};
     if (string[0] == '\0') return dims;
     if (wrapWidth <= 0.0f) wrapWidth = 1e20f;   // guard, as in the render fns
 
@@ -228,16 +277,18 @@ TextDimensions NU_CalculateWrappedTextDimensions(Font* font, const char* string,
     return dims;
 }
 
-float NU_Calculate_LText_Height_From_Wrap_Width(Font* font, const char* string, size_t stringLen, float width)
+NuTextDimensions Text_CalculateWrappedLTextDimensions(Font* font, const char* string, size_t stringLen, float wrapWidth)
 {
-    if (string[0] == '\0') return 0.0f;
-
+    NuTextDimensions dims = {0};
+    if (string[0] == '\0') return dims;
+    if (wrapWidth <= 0.0f) wrapWidth = 1e20f;   // guard, as in the render fns
 
     float penX = 0.0f;
     int wraps = 0;
     int byteIndex = 0;
     uint32 codepoint;
     uint32 lastCodepoint = 0;
+    float maxPenX = 0.0f;          // advance width of the widest line
 
     while ((codepoint = NextUTF8CodepointL(string, &byteIndex, stringLen)) != 0)
     {
@@ -246,7 +297,6 @@ float NU_Calculate_LText_Height_From_Wrap_Width(Font* font, const char* string, 
         int is_space = (codepoint == ' ' || codepoint == '\t');
         if (is_space)
         {
-            // Calculate space advancement
             Glyph* spaceGlyph = Font_GetGlyph(font, codepoint);
             float spaceAdvance = spaceGlyph->advance;
             if (lastCodepoint != 0) {
@@ -254,7 +304,6 @@ float NU_Calculate_LText_Height_From_Wrap_Width(Font* font, const char* string, 
                 spaceAdvance += Font_GetKerning(font, preSpaceGlyph->index, spaceGlyph->index);
             }
 
-            // Calculate width of next word
             float nextWordWidth = 0.0f;
             int j = byteIndex;
             uint32 jCodepoint;
@@ -263,19 +312,16 @@ float NU_Calculate_LText_Height_From_Wrap_Width(Font* font, const char* string, 
             {
                 Glyph* glyph = Font_GetGlyph(font, jCodepoint);
                 nextWordWidth += glyph->advance;
-
-                // Add kerning
                 if (jPrevCodepoint != 0) {
                     Glyph* prevGlyph = Font_GetGlyph(font, jPrevCodepoint);
                     nextWordWidth += Font_GetKerning(font, prevGlyph->index, glyph->index);
                 }
-
                 jPrevCodepoint = jCodepoint;
             }
 
-            // If next word overflows width -> wrap onto new line
-            if (penX + spaceAdvance + nextWordWidth > width)
+            if (penX + spaceAdvance + nextWordWidth > wrapWidth)
             {
+                if (penX > maxPenX) maxPenX = penX;
                 penX = 0.0f;
                 lastCodepoint = 0;
                 wraps++;
@@ -286,17 +332,15 @@ float NU_Calculate_LText_Height_From_Wrap_Width(Font* font, const char* string, 
             }
         }
         else if (codepoint == '\n') {
+            if (penX > maxPenX) maxPenX = penX;
             penX = 0.0f;
             lastCodepoint = 0;
             wraps++;
         }
-        // Inside a word
         else
         {
             Glyph* glyph = Font_GetGlyph(font, codepoint);
             penX += glyph->advance;
-
-            // Add kerning
             if (lastCodepoint != 0) {
                 Glyph* prevGlyph = Font_GetGlyph(font, lastCodepoint);
                 penX += Font_GetKerning(font, prevGlyph->index, glyph->index);
@@ -306,10 +350,14 @@ float NU_Calculate_LText_Height_From_Wrap_Width(Font* font, const char* string, 
         lastCodepoint = codepoint;
     }
 
-    return (wraps + 1) * font->line_height;
+    if (penX > maxPenX) maxPenX = penX;
+
+    dims.width = maxPenX;
+    dims.height = (wraps + 1) * font->line_height;
+    return dims;
 }
 
-float NU_Calculate_Text_Unwrapped_Width(Font* font, const char* string)
+float Text_CalculateUnwrappedWidth(Font* font, const char* string)
 {
     if (!string || string[0] == '\0') return 0.0f;
 
@@ -337,35 +385,7 @@ float NU_Calculate_Text_Unwrapped_Width(Font* font, const char* string)
     return width;
 }
 
-float NU_Calculate_LText_Unwrapped_Width(Font* font, const char* string, size_t stringLen)
-{
-    if (!string || stringLen == 0) return 0.0f;
-
-    int byteIndex = 0;
-    uint32 codepoint;
-    uint32 lastCodepoint = 0;
-
-    float width = 0.0f;
-
-    while ((codepoint = NextUTF8CodepointL(string, &byteIndex, stringLen)) != 0)
-    {
-        if (codepoint == '\r' || codepoint == '\n') continue;
-
-        Glyph* glyph = Font_GetGlyph(font, codepoint);
-
-        if (lastCodepoint != 0) {
-            Glyph* prev = Font_GetGlyph(font, lastCodepoint);
-            width += Font_GetKerning(font, prev->index, glyph->index);
-        }
-
-        width += glyph->advance;
-        lastCodepoint = codepoint;
-    }
-
-    return width;
-}
-
-void NU_Generate_Text_Renderdata(
+void Text_GenerateTextRenderData(
     Array* glyphRenderData,
     Font* font, ClipBounds* clip, const char* string,
     float x, float y, float z,
@@ -486,7 +506,7 @@ void NU_Generate_Text_Renderdata(
     }
 }
 
-void NU_Generate_Ellipses_Text_Renderdata(
+void Text_GenerateEllipsesTextRenderdata(
     Array* glyphRenderData,
     Font* font, ClipBounds* clip, const char* string,
     float x, float y, float z,
@@ -625,7 +645,7 @@ void NU_Generate_Ellipses_Text_Renderdata(
     }
 }
 
-void NU_Generate_LText_Renderdata(
+void Text_GenerateLTextRenderdata(
     Array* glyphRenderData,
     Font* font,
     const char* string,
@@ -722,52 +742,4 @@ void NU_Generate_LText_Renderdata(
 
         lastCodepoint = codepoint;
     }
-}
-
-uint32 NU_Calculate_Unwrapped_Text_Cursorbytes(Font* font, const char* string, float cursorX)
-{
-    if (!string || !*string) return 0;
-
-    uint32 cursorBytes = 0;
-    float width = 0.0f;
-    int byteIndex = 0;
-    uint32 prevCp = 0;
-
-    while (1)
-    {
-        int currentByteIndex = byteIndex;
-        uint32 cp = NextUTF8Codepoint(string, &byteIndex);
-        if (cp == 0) break; // end of string
-        if (cp == '\r') continue;
-
-        Glyph* g = Font_GetGlyph(font, cp);
-
-        // Add kerning from previous glyph
-        if (prevCp) {
-            Glyph* prevG = Font_GetGlyph(font, prevCp);
-            width += Font_GetKerning(font, prevG->index, g->index);
-        }
-
-        float glyphStart = width;
-        float glyphEnd = width + g->advance;
-        float glyphMid = glyphStart + g->advance * 0.5f;
-
-        // Snap cursor to nearest glyph boundary
-        if (cursorX < glyphMid)
-        {
-            // Cursor is closer to this glyph's left edge
-            cursorBytes = currentByteIndex;
-            break;
-        }
-        else
-        {
-            // Cursor is closer to this glyph's right edge
-            cursorBytes = byteIndex;
-        }
-
-        width = glyphEnd;
-        prevCp = cp;
-    }
-
-    return cursorBytes;
 }

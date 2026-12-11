@@ -109,38 +109,55 @@ static void NU_ResetAndComputeFitSizes(BreadthFirstSearch* bfs)
             // Inherit inverseDpiScale from parent
             node->inverseDpiScaleMinusOne = node->parent->inverseDpiScaleMinusOne;
 
-            if (node->type == NU_TYPE_IMAGE) {
+            if (node->type == NU_TYPE_IMAGE)
+            {
                 // Get image dimensions
                 uint16 wPx, hPx;
                 ImageResourceManager_GetImageSize(&GUI.imageResourceManager, node->special.image.imageHandle, &wPx, &hPx);
-                float wFl = (float)(wPx) * (node->inverseDpiScaleMinusOne + 1.0f);
-                float hFl = (float)(hPx) * (node->inverseDpiScaleMinusOne + 1.0f);
-                const bool wIntrinsic = (node->special.image.widthDimType  == IMAGE_DIM_INTRINSIC);
-                const bool hIntrinsic = (node->special.image.heightDimType == IMAGE_DIM_INTRINSIC);
-                const bool wAspect = (node->special.image.widthDimType  == IMAGE_DIM_ASPECT);
-                const bool hAspect = (node->special.image.heightDimType == IMAGE_DIM_ASPECT);
-                const float aspect = (hFl > 0) ? (wFl / hFl) : 1.0f;
+                const float wPxFl = (float)wPx;
+                const float hPxFl = (float)hPx;
+                const float aspect = (hPxFl > 0.0f) ? (wPxFl / hPxFl) : 1.0f;
+
+                const bool wIntrinsicPixels   = (node->special.image.widthDimType  == IMAGE_DIM_INTRINSIC_PIXELS);
+                const bool hIntrinsicPixels   = (node->special.image.heightDimType == IMAGE_DIM_INTRINSIC_PIXELS);
+                const bool wIntrinsicAuthored = (node->special.image.widthDimType  == IMAGE_DIM_INTRINSIC_AUTHORED);
+                const bool hIntrinsicAuthored = (node->special.image.heightDimType == IMAGE_DIM_INTRINSIC_AUTHORED);
+                const bool wAspect            = (node->special.image.widthDimType  == IMAGE_DIM_ASPECT);
+                const bool hAspect            = (node->special.image.heightDimType == IMAGE_DIM_ASPECT);
+
+                const float invAuthoredScale = node->special.image.inverseAuthoredScale; // 1.0f / authoredScale, authoredScale >= 1.0f
+                const float invDisplayScale  = node->inverseDpiScaleMinusOne + 1.0f;     // 1.0f / displayScale
+
+                // Compute logical units accounting for dpi scale and image dim settings
+                float wLogical = 0.0f;
+                float hLogical = 0.0f;
+                if (wIntrinsicAuthored) wLogical = wPxFl * invAuthoredScale;
+                else wLogical = wPxFl * invDisplayScale;
+                if (hIntrinsicAuthored) hLogical = hPxFl * invAuthoredScale;
+                else hLogical = hPxFl * invDisplayScale;
 
                 float contentW = 0.0f;
                 float contentH = 0.0f;
 
-                // Both aspect? -> render both intrisic
+                // Both aspect? -> render both intrinsic
                 if (wAspect && hAspect) {
-                    contentW = wFl;
-                    contentH = hFl;
+                    contentW = wLogical;
+                    contentH = hLogical;
                 }
                 else {
                     // Intrinsic axes come straight from the image.
-                    if (wIntrinsic) contentW = wFl;
-                    if (hIntrinsic) contentH = hFl;
+                    if (wIntrinsicPixels || wIntrinsicAuthored) contentW = wLogical;
+                    if (hIntrinsicPixels || hIntrinsicAuthored) contentH = hLogical;
 
-                    // Derrive aspect width / height from other (non aspect) dimension
+                    // Derive aspect width / height from other (non-aspect) dimension
                     if (wAspect) {
-                        float innerHeight = hIntrinsic ? hFl : (NODE_EFFECTIVE_PREFERRED_HEIGHT(node) - borderPadHeight);
+                        const bool hHasIntrinsic = hIntrinsicPixels || hIntrinsicAuthored;
+                        float innerHeight = hHasIntrinsic ? hLogical : (NODE_EFFECTIVE_PREFERRED_HEIGHT(node) - borderPadHeight);
                         contentW = innerHeight * aspect;
                     }
                     if (hAspect) {
-                        float innerWidth = wIntrinsic ? wFl : (NODE_EFFECTIVE_PREFERRED_WIDTH(node) - borderPadWidth);
+                        const bool wHasIntrinsic = wIntrinsicPixels || wIntrinsicAuthored;
+                        float innerWidth = wHasIntrinsic ? wLogical : (NODE_EFFECTIVE_PREFERRED_WIDTH(node) - borderPadWidth);
                         contentH = innerWidth / aspect;
                     }
                 }
@@ -159,14 +176,14 @@ static void NU_ResetAndComputeFitSizes(BreadthFirstSearch* bfs)
                 // If text will grow horizontally
                 // The fit size width must derrive from min wrap width
                 else if ((node->layoutFlags & GROW_HORIZONTAL)) {
-                    float32 minWrapWidth = NU_Calculate_Text_Min_Wrap_Width(font, node->special.text.textContent);
+                    float32 minWrapWidth = Text_MinWrapWidth(font, node->special.text.textContent);
                     node->base.contentWidth = minWrapWidth;
                     node->base.minGrowWidth = max(node->base.minGrowWidth, minWrapWidth + borderPadWidth); // Min grow width cannot be < text min wrap width
                 }
                 // Set content width to unwrapped text width
                 // Set width to
                 else {
-                    float unwrappedTextWidth = NU_Calculate_Text_Unwrapped_Width(font, node->special.text.textContent);
+                    float unwrappedTextWidth = Text_CalculateUnwrappedWidth(font, node->special.text.textContent);
                     node->base.contentWidth = unwrappedTextWidth;
                     node->base.width = NODE_EFFECTIVE_PREFERRED_WIDTH(node);
                 }
@@ -720,7 +737,7 @@ static void NU_WrapTextAndCalculateTextHeight(BreadthFirstSearch* bfs)
         // Expand content width from min wrap width if there is space
         // and the unwrapped text is wide enough
         if (node->layoutFlags & GROW_HORIZONTAL) {
-            float unwrappedTextWidth = NU_Calculate_Text_Unwrapped_Width(font, node->special.text.textContent);
+            float unwrappedTextWidth = Text_CalculateUnwrappedWidth(font, node->special.text.textContent);
             float min = min(unwrappedTextWidth, innerWidth);
             node->base.contentWidth = min;
         }
@@ -737,7 +754,7 @@ static void NU_WrapTextAndCalculateTextHeight(BreadthFirstSearch* bfs)
         // Text wrapping ie enabled
         else {
             // Calculate text height
-            TextDimensions textDims = NU_CalculateWrappedTextDimensions(font, node->special.text.textContent, node->base.contentWidth);
+            NuTextDimensions textDims = Text_CalculateWrappedTextDimensions(font, node->special.text.textContent, node->base.contentWidth);
             node->base.contentHeight = textDims.height;
             node->base.contentWidth = textDims.width;
         }

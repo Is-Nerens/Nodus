@@ -170,6 +170,9 @@ static void Stylesheet_ApplyStyleItemToNode(StyleItem* item, Node* node)
     if (STYLE_SHOULD_APPLY_TO_NODE(PROPERTY_FLAG_IMAGE_HEIGHT_DIM) && node->type == NU_TYPE_IMAGE) {
         node->special.image.heightDimType = item->imageHeightDimType;
     }
+    if (STYLE_SHOULD_APPLY_TO_NODE(PROPERTY_FLAG_AUTHORED_SCALE) && node->type == NU_TYPE_IMAGE) {
+        node->special.image.inverseAuthoredScale = item->imageInverseAuthoredScale;
+    }
     if (STYLE_SHOULD_APPLY_TO_NODE(PROPERTY_FLAG_IMAGE_FILTER) && node->type == NU_TYPE_IMAGE) {
         node->special.image.filter = item->imageFilter;
     }
@@ -347,6 +350,9 @@ static void Stylesheet_ApplyStyleItemAttributeToNode(StyleItem* item, Node* node
             break;
         case PROPERTY_FLAG_IMAGE_HEIGHT_DIM:
             if (node->type == NU_TYPE_IMAGE) node->special.image.heightDimType = item->imageHeightDimType;
+            break;
+        case PROPERTY_FLAG_AUTHORED_SCALE:
+            if (node->type == NU_TYPE_IMAGE) node->special.image.inverseAuthoredScale = item->imageInverseAuthoredScale;
             break;
         case PROPERTY_FLAG_IMAGE_FILTER:
             if (node->type == NU_TYPE_IMAGE) node->special.image.filter = item->imageFilter;

@@ -68,7 +68,7 @@ void NU_AddNodeTextToRenderDataArray(Node* node, ClipBounds* clip, float z, floa
     float textPosY = node->base.y + NODE_BORDER_TOP(node) + node->base.padTop + yAlignOffset;
 
     if (node->layoutFlags & TEXT_OVERFLOW_ELLIPSES) {
-        NU_Generate_Ellipses_Text_Renderdata(
+        Text_GenerateEllipsesTextRenderdata(
             textRenderData,
             font,
             clip,
@@ -81,7 +81,7 @@ void NU_AddNodeTextToRenderDataArray(Node* node, ClipBounds* clip, float z, floa
         );
     }
     else {
-        NU_Generate_Text_Renderdata(
+        Text_GenerateTextRenderData(
             textRenderData,
             font,
             clip,
@@ -116,7 +116,7 @@ void AddTextInputRenderData(Node* node, ClipBounds* clip, float dpiScale, Array*
         node->textB,
         255
     };
-    NU_Generate_Text_Renderdata(
+    Text_GenerateTextRenderData(
         textRenderData,
         font,
         clip,
@@ -222,14 +222,6 @@ void Add_NodeRectAndShadowRenderData(
     float borderRadiusTr = n->borderRadiusTr;
     float borderRadiusBl = n->borderRadiusBl;
     float borderRadiusBr = n->borderRadiusBr;
-    float topRadiiSum    = borderRadiusTl + borderRadiusTr;
-    float bottomRadiiSum = borderRadiusBl + borderRadiusBr;
-    float leftRadiiSum   = borderRadiusTl + borderRadiusBl;
-    float rightRadiiSum  = borderRadiusTr + borderRadiusBr;
-    if (topRadiiSum    > renderData->w) { float scale = renderData->w / topRadiiSum;    borderRadiusTl *= scale; borderRadiusTr *= scale; }
-    if (bottomRadiiSum > renderData->w) { float scale = renderData->w / bottomRadiiSum; borderRadiusBl *= scale; borderRadiusBr *= scale; }
-    if (leftRadiiSum   > renderData->h) { float scale = renderData->h / leftRadiiSum;   borderRadiusTl *= scale; borderRadiusBl *= scale; }
-    if (rightRadiiSum  > renderData->h) { float scale = renderData->h / rightRadiiSum;  borderRadiusTr *= scale; borderRadiusBr *= scale; }
 
     NuColor backgroundColor = {
         n->backgroundR,

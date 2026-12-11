@@ -1327,22 +1327,47 @@ _EXPORT void NU_SET_IMAGE_SOURCE(NuImage* imageNode, const char* filepath)
     SetNodeWindowRepaint(nodeP);
 }
 
-_EXPORT void NU_SET_WIDTH_IMAGE(NuImage* imageNode)
+_EXPORT void NU_SET_WIDTH_IMAGE_PIXELS(NuImage* imageNode)
 {
     Node* nodeP = (Node*)imageNode;
     if (nodeP->type != NU_TYPE_IMAGE) return;
-
-    nodeP->special.image.widthDimType = IMAGE_DIM_INTRINSIC;
+    nodeP->special.image.widthDimType = IMAGE_DIM_INTRINSIC_PIXELS;
     nodeP->overrideStyleFlags |= PROPERTY_FLAG_IMAGE_WIDTH_DIM;
     SetNodeWindowRepaint(nodeP);
 }
 
-_EXPORT void NU_SET_HEIGHT_IMAGE(NuImage* imageNode)
+_EXPORT void NU_SET_WIDTH_IMAGE_AUTHORED(NuImage* imageNode)
 {
     Node* nodeP = (Node*)imageNode;
     if (nodeP->type != NU_TYPE_IMAGE) return;
+    nodeP->special.image.widthDimType = IMAGE_DIM_INTRINSIC_AUTHORED;
+    nodeP->overrideStyleFlags |= PROPERTY_FLAG_IMAGE_WIDTH_DIM;
+    SetNodeWindowRepaint(nodeP);
+}
 
-    nodeP->special.image.heightDimType = IMAGE_DIM_INTRINSIC;
+_EXPORT void NU_SET_AUTHORED_SCALE(NuImage* imageNode, float value)
+{
+    Node* nodeP = (Node*)imageNode;
+    if (nodeP->type != NU_TYPE_IMAGE) return;
+    if (value < 1.0f) value = 1.0f;
+    nodeP->special.image.inverseAuthoredScale = 1.0f / value;
+    nodeP->overrideStyleFlags |= PROPERTY_FLAG_AUTHORED_SCALE;
+}
+
+_EXPORT void NU_SET_HEIGHT_IMAGE_PIXELS(NuImage* imageNode)
+{
+    Node* nodeP = (Node*)imageNode;
+    if (nodeP->type != NU_TYPE_IMAGE) return;
+    nodeP->special.image.heightDimType = IMAGE_DIM_INTRINSIC_PIXELS;
+    nodeP->overrideStyleFlags |= PROPERTY_FLAG_IMAGE_HEIGHT_DIM;
+    SetNodeWindowRepaint(nodeP);
+}
+
+_EXPORT void NU_SET_HEIGHT_IMAGE_AUTHORED(NuImage* imageNode)
+{
+    Node* nodeP = (Node*)imageNode;
+    if (nodeP->type != NU_TYPE_IMAGE) return;
+    nodeP->special.image.heightDimType = IMAGE_DIM_INTRINSIC_AUTHORED;
     nodeP->overrideStyleFlags |= PROPERTY_FLAG_IMAGE_HEIGHT_DIM;
     SetNodeWindowRepaint(nodeP);
 }
@@ -1803,6 +1828,14 @@ _EXPORT void NU_INHERIT_IMAGE_HEIGHT_DIM(NuImage* imageNode)
     Node* nodeP = (Node*)imageNode; // no need to type check here -> stylesheet does that
     nodeP->overrideStyleFlags &= ~(PROPERTY_FLAG_IMAGE_HEIGHT_DIM);
     Stylesheet_ApplyStyleAttributeToNode(&GUI.stylesheet, nodeP, NODE_PSEUDO(nodeP), PROPERTY_FLAG_IMAGE_HEIGHT_DIM);
+    SetNodeWindowRepaint(nodeP);
+}
+
+_EXPORT void NU_INHERIT_AUTHORED_SCALE(NuImage* imageNode)
+{
+    Node* nodeP = (Node*)imageNode; // no need to type check here -> stylesheet does that
+    nodeP->overrideStyleFlags &= ~(PROPERTY_FLAG_AUTHORED_SCALE);
+    Stylesheet_ApplyStyleAttributeToNode(&GUI.stylesheet, nodeP, NODE_PSEUDO(nodeP), PROPERTY_FLAG_AUTHORED_SCALE);
     SetNodeWindowRepaint(nodeP);
 }
 
@@ -2770,18 +2803,43 @@ _EXPORT void NU_STYLE_IMAGE_SOURCE(int styleID, const char* filepath)
     GUI.reapplyStylesheet |= (Stylesheet_IsNotClassStyle(styleID) || item->referenceCount > 0);
 }
 
-_EXPORT void NU_STYLE_WIDTH_IMAGE(int styleID)
+_EXPORT void NU_STYLE_WIDTH_IMAGE_PIXELS(int styleID)
 {
     StyleItem* item = Array_Get(&GUI.stylesheet.items, styleID);
-    item->imageWidthDimType = IMAGE_DIM_INTRINSIC;
+    item->imageWidthDimType = IMAGE_DIM_INTRINSIC_PIXELS;
     item->propertyFlags |= PROPERTY_FLAG_IMAGE_WIDTH_DIM;
     GUI.reapplyStylesheet |= (Stylesheet_IsNotClassStyle(styleID) || item->referenceCount > 0);
 }
 
-_EXPORT void NU_STYLE_HEIGHT_IMAGE(int styleID)
+_EXPORT void NU_STYLE_WIDTH_IMAGE_AUTHORED(int styleID)
 {
     StyleItem* item = Array_Get(&GUI.stylesheet.items, styleID);
-    item->imageHeightDimType = IMAGE_DIM_INTRINSIC;
+    item->imageWidthDimType = IMAGE_DIM_INTRINSIC_AUTHORED;
+    item->propertyFlags |= PROPERTY_FLAG_IMAGE_WIDTH_DIM;
+    GUI.reapplyStylesheet |= (Stylesheet_IsNotClassStyle(styleID) || item->referenceCount > 0);
+}
+
+_EXPORT void NU_STYLE_AUTHORED_SCALE(int styleID, float value)
+{
+    StyleItem* item = Array_Get(&GUI.stylesheet.items, styleID);
+    if (value < 1.0f) value = 1.0f;
+    item->imageInverseAuthoredScale = 1.0f / value;
+    item->propertyFlags |= PROPERTY_FLAG_AUTHORED_SCALE;
+    GUI.reapplyStylesheet |= (Stylesheet_IsNotClassStyle(styleID) || item->referenceCount > 0);
+}
+
+_EXPORT void NU_STYLE_HEIGHT_IMAGE_PIXELS(int styleID)
+{
+    StyleItem* item = Array_Get(&GUI.stylesheet.items, styleID);
+    item->imageHeightDimType = IMAGE_DIM_INTRINSIC_PIXELS;
+    item->propertyFlags |= PROPERTY_FLAG_IMAGE_HEIGHT_DIM;
+    GUI.reapplyStylesheet |= (Stylesheet_IsNotClassStyle(styleID) || item->referenceCount > 0);
+}
+
+_EXPORT void NU_STYLE_HEIGHT_IMAGE_AUTHORED(int styleID)
+{
+    StyleItem* item = Array_Get(&GUI.stylesheet.items, styleID);
+    item->imageHeightDimType = IMAGE_DIM_INTRINSIC_AUTHORED;
     item->propertyFlags |= PROPERTY_FLAG_IMAGE_HEIGHT_DIM;
     GUI.reapplyStylesheet |= (Stylesheet_IsNotClassStyle(styleID) || item->referenceCount > 0);
 }
@@ -3692,30 +3750,19 @@ _EXPORT void NU_CANVAS_DRAW_TEXT(
     }
 }
 
-_EXPORT float NU_CANVAS_TEXT_HEIGHT(
+_EXPORT NuTextDimensions NU_CANVAS_TEXT_DIMENSIONS(
     int contextId,
     float wrapWidth,
     const char* string)
 {
+    NuTextDimensions textDims = { 0.0f, 0.0f };
     NU_Canvas_Context* ctx = Container_Get(&GUI.canvasContexts, contextId);
     if (ctx) {
         CanvasTextLayer* layer = Array_Get(&ctx->textLayers, ctx->selectedTextLayerIdx);
         Font* font = Stylesheet_Get_Font(&GUI.stylesheet, layer->fontIdx);
-        TextDimensions textDims = NU_CalculateWrappedTextDimensions(font, string, wrapWidth);
-        return textDims.width;
+        textDims = Text_CalculateWrappedTextDimensions(font, string, wrapWidth);
     }
-    return 0.0f;
-}
-
-_EXPORT float NU_CANVAS_TEXT_WIDTH(int contextId, const char* string)
-{
-    NU_Canvas_Context* ctx = Container_Get(&GUI.canvasContexts, contextId);
-    if (ctx) {
-        CanvasTextLayer* layer = Array_Get(&ctx->textLayers, ctx->selectedTextLayerIdx);
-        Font* font = Stylesheet_Get_Font(&GUI.stylesheet, layer->fontIdx);
-        return NU_Calculate_Text_Unwrapped_Width(font, string);
-    }
-    return 0.0f;
+    return textDims;
 }
 
 _EXPORT void NU_CANVAS_DRAW_LEN_TEXT(
@@ -3744,13 +3791,15 @@ _EXPORT float NU_CANVAS_LEN_TEXT_HEIGHT(
     if (ctx) {
         CanvasTextLayer* layer = Array_Get(&ctx->textLayers, ctx->selectedTextLayerIdx);
         Font* font = Stylesheet_Get_Font(&GUI.stylesheet, layer->fontIdx);
-        return NU_Calculate_LText_Height_From_Wrap_Width(font, string, stringLen, wrapWidth);
+        NuTextDimensions dims = Text_CalculateWrappedLTextDimensions(font, string, stringLen, wrapWidth);
+        return dims.height;
     }
     return 0.0f;
 }
 
 _EXPORT float NU_CANVAS_LEN_TEXT_WIDTH(
     int contextId,
+    float wrapWidth,
     const char* string,
     size_t stringLen)
 {
@@ -3758,7 +3807,8 @@ _EXPORT float NU_CANVAS_LEN_TEXT_WIDTH(
     if (ctx) {
         CanvasTextLayer* layer = Array_Get(&ctx->textLayers, ctx->selectedTextLayerIdx);
         Font* font = Stylesheet_Get_Font(&GUI.stylesheet, layer->fontIdx);
-        return NU_Calculate_LText_Unwrapped_Width(font, string, stringLen);
+        NuTextDimensions dims = Text_CalculateWrappedLTextDimensions(font, string, stringLen, wrapWidth);
+        return dims.width;
     }
     return 0.0f;
 }

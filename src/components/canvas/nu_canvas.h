@@ -1115,7 +1115,7 @@ void Canvas_DrawText(
     float32 z = ctx->zLayer;
 
     // Generate render data
-    NU_Generate_Text_Renderdata(&textLayer->textRenderData, font, NULL, string, x, y, z, color, wrapWidth);
+    Text_GenerateTextRenderData(&textLayer->textRenderData, font, NULL, string, x, y, z, color, wrapWidth);
 }
 
 void Canvas_DrawLengthText(
@@ -1141,5 +1141,5 @@ void Canvas_DrawLengthText(
     float32 z = ctx->zLayer;
 
     // Generate render data
-    NU_Generate_LText_Renderdata(&textLayer->textRenderData, font, string, stringLen, x, y, z, color, wrapWidth);
+    Text_GenerateLTextRenderdata(&textLayer->textRenderData, font, string, stringLen, x, y, z, color, wrapWidth);
 }

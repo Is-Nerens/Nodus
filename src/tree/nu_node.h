@@ -71,21 +71,23 @@
 #define PROPERTY_FLAG_IMAGE               (1ULL << 40)
 #define PROPERTY_FLAG_IMAGE_WIDTH_DIM     (1ULL << 41)
 #define PROPERTY_FLAG_IMAGE_HEIGHT_DIM    (1ULL << 42)
-#define PROPERTY_FLAG_IMAGE_REPEAT        (1ULL << 43)
-#define PROPERTY_FLAG_IMAGE_FILTER        (1ULL << 44)
-#define PROPERTY_FLAG_INPUT_TYPE          (1ULL << 45)
-#define PROPERTY_FLAG_FONT                (1ULL << 46)
+#define PROPERTY_FLAG_AUTHORED_SCALE      (1ULL << 43)
+#define PROPERTY_FLAG_IMAGE_REPEAT        (1ULL << 44)
+#define PROPERTY_FLAG_IMAGE_FILTER        (1ULL << 45)
+#define PROPERTY_FLAG_INPUT_TYPE          (1ULL << 46)
+#define PROPERTY_FLAG_FONT                (1ULL << 47)
 
 // Image settings
-#define IMAGE_DIM_INTRINSIC      0
-#define IMAGE_DIM_SPECIFIC       1
-#define IMAGE_DIM_ASPECT         2
-#define IMAGE_REPEAT_NONE        0
-#define IMAGE_REPEAT_HORIZONTAL  1
-#define IMAGE_REPEAT_VERTICAL    2
-#define IMAGE_REPEAT_BOTH        3
-#define IMAGE_FILTER_LINEAR      0
-#define IMAGE_FILTER_NEAREST     1
+#define IMAGE_DIM_INTRINSIC_PIXELS   0
+#define IMAGE_DIM_INTRINSIC_AUTHORED 1
+#define IMAGE_DIM_SPECIFIC           2
+#define IMAGE_DIM_ASPECT             3
+#define IMAGE_REPEAT_NONE            0
+#define IMAGE_REPEAT_HORIZONTAL      1
+#define IMAGE_REPEAT_VERTICAL        2
+#define IMAGE_REPEAT_BOTH            3
+#define IMAGE_FILTER_LINEAR          0
+#define IMAGE_FILTER_NEAREST         1
 
 // Node type
 #define NU_TYPE_WINDOW 0
@@ -148,6 +150,7 @@ typedef struct NuTextSpecial {
 
 typedef struct NuImageSpecial {
     int32 imageHandle;
+    float32 inverseAuthoredScale;
     uint8 widthDimType;
     uint8 heightDimType;
     uint8 repeat;
@@ -394,6 +397,9 @@ void ApplyNodeDefaults(Node* node, Node* parent, uint8 type, uint16 layer)
         break;
     case NU_TYPE_CANVAS:
         node->special.canvas.ctxHandle = -1;
+        break;
+    case NU_TYPE_IMAGE:
+        node->special.image.inverseAuthoredScale = 1.0f / 1.0f; // = 1
         break;
     case NU_TYPE_FRAME:
         node->overrideStyleFlags |= PROPERTY_FLAG_HIDE_BACKGROUND;

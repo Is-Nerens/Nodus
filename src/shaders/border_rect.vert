@@ -13,12 +13,13 @@ layout(location = 8) in uint iClipLeftRight;   // low 16 = left, high 16 = right
 
 layout(location = 0) out vec2 vLocalPos;
 layout(location = 1) out vec2 vScreenPos;
-layout(location = 2) out vec2 vSize;
-layout(location = 3) out vec4 vRadius;
-layout(location = 4) out vec4 vBorder;
-layout(location = 5) flat out vec4 vClipRect;   // x=left, y=top, z=right, w=bottom
-layout(location = 6) out vec4 vBgColor;
-layout(location = 7) out vec4 vBorderColor;
+layout(location = 2) flat out vec2 vSize;
+layout(location = 3) flat out vec4 vBgColor;
+layout(location = 4) flat out vec4 vBorderColor;
+layout(location = 5) flat out vec4 vInnerRadii;
+layout(location = 6) flat out vec4 vOuterRadii;
+layout(location = 7) flat out vec2 vInnerOffset;
+layout(location = 8) flat out vec2 vInnerHalf;
 
 layout(push_constant) uniform PushConstants {
     float uScreenWidth;
@@ -36,6 +37,20 @@ vec4 unpackRGBA(uint c)
     );
 }
 
+vec4 FitOuterRadii(vec4 r, vec2 size)
+{
+    float f = 1.0;
+    float top    = r.x + r.y;
+    float bottom = r.z + r.w;
+    float left   = r.x + r.z;
+    float right  = r.y + r.w;
+    if (top    > size.x) f = min(f, size.x / top);
+    if (bottom > size.x) f = min(f, size.x / bottom);
+    if (left   > size.y) f = min(f, size.y / left);
+    if (right  > size.y) f = min(f, size.y / right);
+    return r * f;
+}
+
 void main()
 {
     vec2 size = floor(iSize * pc.dpiScale);
@@ -49,8 +64,8 @@ void main()
 
     vLocalPos    = aQuad * size;
     vSize        = size;
-    vRadius      = iRadius * pc.dpiScale;
-    vBorder      = floor(iBorder * pc.dpiScale);
+    vec4 vRadius      = iRadius * pc.dpiScale;
+    vec4 vBorder      = floor(iBorder * pc.dpiScale);
     vBgColor     = unpackRGBA(iBgColor);
     vBorderColor = unpackRGBA(iBorderColor);
 
@@ -59,5 +74,31 @@ void main()
     float cBottom = float((iClipTopBottom >> 16) & 0xFFFFu);
     float cLeft   = float( iClipLeftRight        & 0xFFFFu);
     float cRight  = float((iClipLeftRight >> 16) & 0xFFFFu);
-    vClipRect = vec4(cLeft, cTop, cRight, cBottom) * pc.dpiScale;
+    vec4 clip = vec4(cLeft, cTop, cRight, cBottom) * pc.dpiScale;
+
+    // Truncate the quad according to the clipping rect -> avoid
+    // running the fragment shader on clipped regions!
+    vec2 screen = pos + aQuad * size;
+    screen = clamp(screen, clip.xy, max(clip.xy, clip.zw));
+    gl_Position = vec4(
+        (screen.x / pc.uScreenWidth)  * 2.0 - 1.0,
+        (screen.y / pc.uScreenHeight) * 2.0 - 1.0,
+        iPos.z,
+        1.0
+    );
+
+    // Local position relative to the ORIGINAL (unclipped) rect
+    vLocalPos = screen - pos;
+
+    // Compute border radii
+    vOuterRadii = FitOuterRadii(vRadius, vSize);
+    vInnerRadii = vec4(
+        max(vOuterRadii.x - max(vBorder.x, vBorder.z), 0.0),  // top-left
+        max(vOuterRadii.y - max(vBorder.x, vBorder.w), 0.0),  // top-right
+        max(vOuterRadii.z - max(vBorder.y, vBorder.z), 0.0),  // bottom-left
+        max(vOuterRadii.w - max(vBorder.y, vBorder.w), 0.0)   // bottom-right
+    );
+
+    vInnerOffset = vec2(vBorder.z - vBorder.w, vBorder.x - vBorder.y) * 0.5;
+    vInnerHalf = max((vSize * 0.5) - vec2(vBorder.z + vBorder.w, vBorder.x + vBorder.y) * 0.5, vec2(0.0));
 }

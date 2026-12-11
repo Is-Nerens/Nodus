@@ -140,20 +140,17 @@ int DisplayManager_CreateVulkanDevices(DisplayManager* displayManager)
 #endif
 
     // Bindless descriptor indexing support (required)
-    VkPhysicalDeviceDescriptorIndexingFeatures indexingFeatures = {0};
-    indexingFeatures.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DESCRIPTOR_INDEXING_FEATURES;
     VkPhysicalDeviceVulkan12Features vk12Features = {0};
     vk12Features.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES;
-    vk12Features.pNext = &indexingFeatures;
     VkPhysicalDeviceFeatures2 bindlessQuery = {0};
     bindlessQuery.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
     bindlessQuery.pNext = &vk12Features;
     vkGetPhysicalDeviceFeatures2(physicalDevice, &bindlessQuery);
     if (!vk12Features.descriptorIndexing ||
-        !indexingFeatures.shaderSampledImageArrayNonUniformIndexing ||
-        !indexingFeatures.descriptorBindingPartiallyBound ||
-        !indexingFeatures.descriptorBindingSampledImageUpdateAfterBind ||
-        !indexingFeatures.runtimeDescriptorArray) {
+        !vk12Features.shaderSampledImageArrayNonUniformIndexing ||
+        !vk12Features.descriptorBindingPartiallyBound ||
+        !vk12Features.descriptorBindingSampledImageUpdateAfterBind ||
+        !vk12Features.runtimeDescriptorArray) {
         ErrorSystem_AddError(&GUI.errorSystem, "<Vulkan Error> Device does not support required bindless descriptor indexing features");
         return 0;
     }

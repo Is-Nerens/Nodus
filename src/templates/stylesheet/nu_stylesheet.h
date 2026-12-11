@@ -18,19 +18,12 @@ void Stylesheet_Init(Stylesheet* ss)
 
     // Create default style item (at index 0)
     StyleItem* item = Array_PushEmptyZero(&ss->items);
-    item->propertyFlags = ~(uint64_t)0; // apply all properties
-    item->propertyFlags &= ~PROPERTY_FLAG_IMAGE; // do not apply certain properties
-    item->propertyFlags &= ~PROPERTY_FLAG_HIDDEN;
-    item->propertyFlags &= ~PROPERTY_FLAG_TOP;
-    item->propertyFlags &= ~PROPERTY_FLAG_BOTTOM;
-    item->propertyFlags &= ~PROPERTY_FLAG_LEFT;
-    item->propertyFlags &= ~PROPERTY_FLAG_RIGHT;
-    item->propertyFlags &= ~PROPERTY_FLAG_MIN_GROW_WIDTH;
-    item->propertyFlags &= ~PROPERTY_FLAG_MIN_GROW_HEIGHT;
-    item->propertyFlags &= ~PROPERTY_FLAG_MAX_GROW_WIDTH;
-    item->propertyFlags &= ~PROPERTY_FLAG_MAX_GROW_HEIGHT;
-    item->propertyFlags &= ~PROPERTY_FLAG_PREFERRED_WIDTH;
-    item->propertyFlags &= ~PROPERTY_FLAG_PREFERRED_HEIGHT;
+    item->propertyFlags = 0;
+    item->propertyFlags |= PROPERTY_FLAG_ALIGN_H | PROPERTY_FLAG_TEXT_ALIGN_V; // do not apply certain properties
+    item->propertyFlags |= PROPERTY_FLAG_TEXT_ALIGN_H | PROPERTY_FLAG_TEXT_ALIGN_V;
+    item->propertyFlags |= PROPERTY_FLAG_BACKGROUND;
+    item->propertyFlags |= PROPERTY_FLAG_TEXT_COLOUR;
+    item->propertyFlags |= PROPERTY_FLAG_BORDER_COLOUR;
     item->backgroundR = 50; // colors
     item->backgroundG = 50;
     item->backgroundB = 50;

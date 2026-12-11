@@ -2,65 +2,71 @@
 
 layout(location = 0) in vec2 vLocalPos;
 layout(location = 1) in vec2 vScreenPos;
-layout(location = 2) in vec2 vSize;
-layout(location = 3) in vec4 vRadius;
-layout(location = 4) in vec4 vBorder;
-layout(location = 5) flat in vec4 vClipRect;   // left, top, right, bottom
-layout(location = 6) in vec4 vBgColor;
-layout(location = 7) in vec4 vBorderColor;
+layout(location = 2) flat in vec2 vSize;
+layout(location = 3) flat in vec4 vBgColor;
+layout(location = 4) flat in vec4 vBorderColor;
+layout(location = 5) flat in vec4 vInnerRadii;
+layout(location = 6) flat in vec4 vOuterRadii;
+layout(location = 7) flat in vec2 vInnerOffset;
+layout(location = 8) flat in vec2 vInnerHalf;
 
 layout(location = 0) out vec4 FragColor;
 
-float sdRoundRect(vec2 p, vec2 b, float r)
+// Distance contribution of one corner circle.
+// s = direction toward the corner: (-1,-1)=TL, (1,-1)=TR, (-1,1)=BL, (1,1)=BR (y down)
+// The circle centre may lie past the rect centre, so a radius can exceed
+// half the width/height and the corner is still a true circle.
+float cornerCut(vec2 p, vec2 hs, float r, vec2 s)
 {
-    vec2 q = abs(p) - b + r;
-    return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;
+    if (r <= 0.0) return -1e9;
+    vec2 c = s * (hs - r);
+    vec2 d = (p - c) * s;
+    if (d.x > 0.0 && d.y > 0.0) return length(p - c) - r;
+    return -1e9;
 }
 
-float insideClipping(vec2 p, vec4 rect)
+// Radii order: x=TL, y=TR, z=BL, w=BR
+float RoundRect4(vec2 p, vec2 hs, vec4 r)
 {
-    if (p.x < rect.x || p.x > rect.z || p.y < rect.y || p.y > rect.w) return 0.0;
-    return 1.0;
+    vec2 e = abs(p) - hs;
+    float d = length(max(e, 0.0)) + min(max(e.x, e.y), 0.0);   // sharp rect
+    d = max(d, cornerCut(p, hs, r.x, vec2(-1.0, -1.0)));
+    d = max(d, cornerCut(p, hs, r.y, vec2( 1.0, -1.0)));
+    d = max(d, cornerCut(p, hs, r.z, vec2(-1.0,  1.0)));
+    d = max(d, cornerCut(p, hs, r.w, vec2( 1.0,  1.0)));
+    return d;
 }
 
 void main()
 {
-    if (insideClipping(vScreenPos, vClipRect) == 0.0) {
-        discard;
-    }
+    // Fast path -> no border radii or border
+    // if (vRadius == vec4(0.0) && vBorder == vec4(0.0)) {
+    //     FragColor = vBgColor;
+    //     return;
+    // }
 
-    // SDF (local space, centered at 0)
-    vec2 p = vLocalPos - vSize * 0.5;
+    // Local space, centered at 0
     vec2 halfSize = vSize * 0.5;
+    vec2 p = vLocalPos - halfSize;
+    vec2 pInner = p - vInnerOffset;
 
-    // Corder outer radii
-    float outerR = p.x > 0.0 ? (p.y > 0.0 ? vRadius.w : vRadius.y)
-                             : (p.y > 0.0 ? vRadius.z : vRadius.x);
+    // Shapes
+    float outer = RoundRect4(p, halfSize, vOuterRadii);
+    float inner = RoundRect4(pInner, vInnerHalf, vInnerRadii);
 
-    // Corder inner radii (reduced by adjacent border thickness)
-    float innerR = p.x > 0.0 ? (p.y > 0.0 ? max(vRadius.w - max(vBorder.y, vBorder.w), 0.0)
-                                           : max(vRadius.y - max(vBorder.x, vBorder.w), 0.0))
-                             : (p.y > 0.0 ? max(vRadius.z - max(vBorder.y, vBorder.z), 0.0)
-                                          : max(vRadius.x - max(vBorder.x, vBorder.z), 0.0));
-
-    // Outer shape
-    float outer = sdRoundRect(p, halfSize, outerR);
-
-    // Inner shape (border inset)
-    vec2 innerOffset = vec2(vBorder.z - vBorder.w, vBorder.x - vBorder.y) * 0.5;
-    vec2 innerHalf = halfSize - vec2(vBorder.z + vBorder.w, vBorder.x + vBorder.y) * 0.5;
-    innerHalf = max(innerHalf, vec2(0.0));
-    float inner = sdRoundRect(p - innerOffset, innerHalf, innerR);
-
-    // Masks
+    // Coverage
     float outerMask = smoothstep(0.5, -0.5, outer);
-    float innerMask = (innerHalf.x > 0.0 && innerHalf.y > 0.0) ? smoothstep(0.5, -0.5, inner) : 1.0;
-    float fillMask   = innerMask * vBgColor.a;
+    float innerMask = (vInnerHalf.x > 0.0 && vInnerHalf.y > 0.0) ? smoothstep(0.5, -0.5, inner) : 0.0;
+    innerMask = min(innerMask, outerMask); // inner must never exceed outer
     float borderMask = clamp(outerMask - innerMask, 0.0, 1.0);
 
-    // Final colour
-    vec3 color = (borderMask > fillMask) ? vBorderColor.rgb : vBgColor.rgb;
-    float alpha = clamp(fillMask + borderMask, 0.0, 1.0);
+    // Composite border + fill (no hard colour switch)
+    float borderA = borderMask;
+    float fillA   = innerMask  * vBgColor.a;
+    vec3  premul  = vBorderColor.rgb * borderA + vBgColor.rgb * fillA;
+    float alpha   = clamp(borderA + fillA, 0.0, 1.0);
     if (alpha <= 0.0) discard;
-    FragColor = vec4(color, alpha);
+
+    // Output
+    FragColor = vec4(premul / alpha, alpha);
 }

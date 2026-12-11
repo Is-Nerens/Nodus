@@ -8,7 +8,7 @@ void InputText_UpdateCusorTextOffsets(TextInput* text, Node* node, Font* font)
     // calculate text width from start to cursor
     char temp = text->buffer[text->cursorBytes];
     text->buffer[text->cursorBytes] = '\0';
-    float32 preCursorTextWidth = NU_Calculate_Text_Unwrapped_Width(font, text->buffer);
+    float32 preCursorTextWidth = Text_CalculateUnwrappedWidth(font, text->buffer);
     text->buffer[text->cursorBytes] = temp;
 
     // calculate inner input width
@@ -33,7 +33,7 @@ void InputText_UpdateCusorTextOffsets(TextInput* text, Node* node, Font* font)
 void InputText_ComputeCursorTextOffset_PlaceEnd(TextInput* text, Node* node, Font* font)
 {
     // Compute offsets
-    float32 textWidth = NU_Calculate_Text_Unwrapped_Width(font, text->buffer);
+    float32 textWidth = Text_CalculateUnwrappedWidth(font, text->buffer);
     float32 innerWidth = NODE_INNER_WIDTH(node);
     if (textWidth > innerWidth) text->textOffset = innerWidth - textWidth;
     else text->textOffset = 0.0f;
@@ -370,7 +370,7 @@ void InputText_MousePlaceCursor(TextInput* text, Node* node, Font* font, float32
     float32 inputLeftX = node->base.x + node->base.padLeft + NODE_BORDER_LEFT(node);
     float32 mouseRelX = mouseX - inputLeftX - text->textOffset;
 
-    uint32 cursorBytes = NU_Calculate_Unwrapped_Text_Cursorbytes(font, text->buffer, mouseRelX);
+    uint32 cursorBytes = Text_CalculateUnwrappedCursorBytes(font, text->buffer, mouseRelX);
     if (cursorBytes < text->cursorBytes) {
         text->cursorBytes = (uint16)cursorBytes;
         InputText_UpdateCusorTextOffsets(text, node, font);
@@ -451,12 +451,12 @@ void InputText_MousePlaceCursor(TextInput* text, Node* node, Font* font, float32
         // since we jumped arbitrary distances.
         char temp = text->buffer[start];
         text->buffer[start] = '\0';
-        float32 startWidth = NU_Calculate_Text_Unwrapped_Width(font, text->buffer);
+        float32 startWidth = Text_CalculateUnwrappedWidth(font, text->buffer);
         text->buffer[start] = temp;
 
         temp = text->buffer[end];
         text->buffer[end] = '\0';
-        float32 endWidth = NU_Calculate_Text_Unwrapped_Width(font, text->buffer);
+        float32 endWidth = Text_CalculateUnwrappedWidth(font, text->buffer);
         text->buffer[end] = temp;
 
         text->highlightOffset = text->textOffset + startWidth;
@@ -512,7 +512,7 @@ int InputText_MouseDrag(TextInput* text, Node* node, Font* font, float32 mouseX)
     // Apply offset with clamping
     if (offsetPixels != 0.0f)
     {
-        float32 textWidth = NU_Calculate_Text_Unwrapped_Width(font, text->buffer);
+        float32 textWidth = Text_CalculateUnwrappedWidth(font, text->buffer);
         float32 minOffset = fminf(0.0f, innerWidth - textWidth);
         text->textOffset += offsetPixels;
         if (text->textOffset > 0.0f) text->textOffset = 0.0f;
@@ -521,19 +521,19 @@ int InputText_MouseDrag(TextInput* text, Node* node, Font* font, float32 mouseX)
 
     // Recompute highlight bytes given the new offset
     float32 mouseRelX = mouseX - inputLeftX - text->textOffset;
-    uint32 highlightBytes = NU_Calculate_Unwrapped_Text_Cursorbytes(font, text->buffer, mouseRelX);
+    uint32 highlightBytes = Text_CalculateUnwrappedCursorBytes(font, text->buffer, mouseRelX);
     text->highlightBytes = (uint16)highlightBytes;
 
     // Calculate text width from start to (new) highlight bytes
     char temp = text->buffer[text->highlightBytes];
     text->buffer[text->highlightBytes] = '\0';
-    float32 preHighlightTextWidth = NU_Calculate_Text_Unwrapped_Width(font, text->buffer);
+    float32 preHighlightTextWidth = Text_CalculateUnwrappedWidth(font, text->buffer);
     text->buffer[text->highlightBytes] = temp;
 
     // Calculate text width from start to cursor bytes (stationary anchor)
     temp = text->buffer[text->cursorBytes];
     text->buffer[text->cursorBytes] = '\0';
-    float32 preCursorTextWidth = NU_Calculate_Text_Unwrapped_Width(font, text->buffer);
+    float32 preCursorTextWidth = Text_CalculateUnwrappedWidth(font, text->buffer);
     text->buffer[text->cursorBytes] = temp;
 
     // Derive offsets from new textOffset + prefix widths
@@ -554,7 +554,7 @@ void InputText_SelectAll(TextInput* text, Font* font)
     text->highlightBytes = 0;
     text->cursorBytes = text->numBytes;
     text->highlightOffset = 0.0f;
-    text->cursorOffset = NU_Calculate_Text_Unwrapped_Width(font, text->buffer) - text->textOffset;
+    text->cursorOffset = Text_CalculateUnwrappedWidth(font, text->buffer) - text->textOffset;
 }
 
 void InputText_CopyToClipboard(TextInput* text)

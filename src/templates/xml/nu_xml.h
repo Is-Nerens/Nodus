@@ -259,9 +259,13 @@ void NU_Parse_Property(const enum NU_XML_TOKEN token, Node* currentNode, char* p
                     currentNode->special.image.widthDimType = IMAGE_DIM_SPECIFIC;
                 }
             }
-            else if (currentNode->type == NU_TYPE_IMAGE && stringEquals(ptext, "image")) {
+            else if (currentNode->type == NU_TYPE_IMAGE && stringEquals(ptext, "image-pixels")) {
                 currentNode->overrideStyleFlags |= PROPERTY_FLAG_IMAGE_WIDTH_DIM;
-                currentNode->special.image.widthDimType = IMAGE_DIM_INTRINSIC;
+                currentNode->special.image.widthDimType = IMAGE_DIM_INTRINSIC_PIXELS;
+            }
+            else if (currentNode->type == NU_TYPE_IMAGE && stringEquals(ptext, "image-authored")) {
+                currentNode->overrideStyleFlags |= PROPERTY_FLAG_IMAGE_WIDTH_DIM;
+                currentNode->special.image.widthDimType = IMAGE_DIM_INTRINSIC_AUTHORED;
             }
             else if (currentNode->type == NU_TYPE_IMAGE && stringEquals(ptext, "aspect")) {
                 currentNode->overrideStyleFlags |= PROPERTY_FLAG_IMAGE_WIDTH_DIM;
@@ -301,13 +305,27 @@ void NU_Parse_Property(const enum NU_XML_TOKEN token, Node* currentNode, char* p
                     currentNode->special.image.heightDimType = IMAGE_DIM_SPECIFIC;
                 }
             }
-            else if (currentNode->type == NU_TYPE_IMAGE && stringEquals(ptext, "image")) {
+            else if (currentNode->type == NU_TYPE_IMAGE && stringEquals(ptext, "image-pixels")) {
                 currentNode->overrideStyleFlags |= PROPERTY_FLAG_IMAGE_HEIGHT_DIM;
-                currentNode->special.image.heightDimType = IMAGE_DIM_INTRINSIC;
+                currentNode->special.image.heightDimType = IMAGE_DIM_INTRINSIC_PIXELS;
+            }
+            else if (currentNode->type == NU_TYPE_IMAGE && stringEquals(ptext, "image-authored")) {
+                currentNode->overrideStyleFlags |= PROPERTY_FLAG_IMAGE_HEIGHT_DIM;
+                currentNode->special.image.heightDimType = IMAGE_DIM_INTRINSIC_AUTHORED;
             }
             else if (currentNode->type == NU_TYPE_IMAGE && stringEquals(ptext, "aspect")) {
                 currentNode->overrideStyleFlags |= PROPERTY_FLAG_IMAGE_HEIGHT_DIM;
                 currentNode->special.image.heightDimType = IMAGE_DIM_ASPECT;
+            }
+            break;
+        }
+
+        case IMAGE_AUTHORED_SCALE_PROPERTY: {
+            float value;
+            if (currentNode->type == NU_TYPE_IMAGE && StringToFloat32(&value, ptext)) {
+                if (value < 1.0f) value = 1.0f;
+                currentNode->overrideStyleFlags |= PROPERTY_FLAG_AUTHORED_SCALE;
+                currentNode->special.image.inverseAuthoredScale = 1.0f / value;
             }
             break;
         }
